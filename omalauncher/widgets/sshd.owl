@@ -67,7 +67,7 @@ fi
       gap: 8
       fill: width
       Spacer { size: 8; radius: 4; background: up ? color : alpha(muted, 0.5) }
-      Text { text: "sshd"; style: body; bold: true; maxLines: 1 }
+      Text { text: "sshd"; style: muted; color: orange; maxLines: 1 }
       Text { text: status; style: small; bold: true; color: color; maxLines: 1 }
       Spacer { weight: 1 }
       // The key count only matters once there's one: before that, "no key" next to the name says it.

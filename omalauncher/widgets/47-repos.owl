@@ -6,7 +6,7 @@ widget "repos" {
   order: 2
   size: 4x5
   minSize: 4x3
-  padding: 10
+  padding: 8
 
   meta {
     owl: 17

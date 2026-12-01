@@ -1,45 +1,102 @@
 widget "hacker news" {
-  meta { description: "The Hacker News front page with points and comments, and the week's top stories as you ask for more; tap a story to read it"; version: "1.4"; license: "MIT"; category: "news"; owl: 17 }
+  // HN's own front page, in its own order: topstories.json lists it as news.ycombinator.com shows it, and each story
+  // is its own item. Under it the week's top stories, as many as you've asked for. Each fetch asks for the whole list
+  // at once, so a pull to refresh starts over from the front page instead of keeping what piled up. Styled like the
+  // papers tile: a heading with a ↻, a small mono line of age, points, comments and site under each title.
+  meta { description: "The Hacker News front page in HN's own rank order, with points, comments and site, and the week's top stories as you ask for more; tap a story to read it"; version: "2.0"; license: "MIT"; category: "news"; owl: 17 }
   size: 6x4
   minSize: 4x3
+  padding: 8
 
-  // The front page, and under it the week's top stories, as many as you've asked for. Each fetch asks for the
-  // whole list at once, so a pull to refresh starts over from the front page instead of keeping what piled up.
+  // curl fetches the front page's list and each story in it, jq keeps the order and picks the fields.
+  requires { pacman: ["curl", "jq"] }
+
+  // How many of the week's top stories to ask for: a pull starts again at 20, and "load 20 more" adds 20 to it.
   state want = 20
   state loadingUntil = 0
-  state refreshedAt = 0
+  // When the ↻ or a pull asked for a fetch, so the heading says "checking" until the answer is in.
+  state asked = 0
+  // The last good front page, kept so a fetch that fails (offline) leaves the list where it is.
+  state lastFront = null persist
 
-  source now = clock every 1s
+  source now = clock every 1m
+  // topstories.json is the front page in rank order; each story is its own item, asked for all at once, and put back
+  // in that order so the ranks are the site's. A deleted or failed item is left out, the rest keep their rank.
+  source front = cmd("""
+    d=$(mktemp -d) || exit 1
+    trap 'rm -rf "$d"' EXIT
+    curl -sf --max-time 10 https://hacker-news.firebaseio.com/v0/topstories.json > "$d/top.json" || exit 1
+    jq -r '.[:30][]' "$d/top.json" | xargs -P 15 -I@ curl -sf --max-time 8 -o "$d/@.json" "https://hacker-news.firebaseio.com/v0/item/@.json"
+    jq -r 'to_entries[:30][] | [((.key + 1) | tostring), (.value | tostring)] | join(" ")' "$d/top.json" | while read -r r id; do f="$d/$id.json"; [ -s "$f" ] && jq -c --argjson r "$r" '{rank: $r} + .' "$f"; done | jq -s 'map(select(.title != null) | {id: (.id | tostring), rank, title, points: (.score // 0), comments: (.descendants // 0), url, at: .time})'
+  """) every 5m json timeout 60s status
   let since = floor(now / 86400) * 86400 - 7 * 86400
-  // The front page changes all day, so it's fetched every few minutes; a pull fetches it at once.
-  source front = http("https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=30") every 5m json timeout 15s
   // page 0 is the top of the week: asking for more asks for a longer list, not for a page further down.
   source extra = http("https://hn.algolia.com/api/v1/search?tags=story&numericFilters=created_at_i%3E${int(since)}&hitsPerPage=${int(want)}&page=0") every 15m json timeout 15s
 
-  on front first { refreshedAt = now }
-  on front { refreshedAt = now }
+  on front first {
+    if value.ok == true && value.out != null { lastFront = value.out }
+    loadingUntil = 0
+  }
+  on front {
+    if value.ok == true && value.out != null { lastFront = value.out }
+    asked = 0
+    loadingUntil = 0
+  }
   on extra first { loadingUntil = 0 }
   on extra { loadingUntil = 0 }
 
-  let front_ids = (front.hits ?? []).map(h => h.objectID)
-  let more = (extra.hits ?? []).filter(h => indexOf(front_ids, h.objectID) < 0)
-  let stories = ((front.hits ?? []) + more).map(h => {
-    id: h.objectID, title: h.title, points: h.points, comments: h.num_comments ?? 0,
-    url: h.url ?? "https://news.ycombinator.com/item?id=${h.objectID}",
-    site: split(match(h.url ?? "", "^https?://(?:www[.])?([^/]*)")[0] ?? "", "/")[0]
-  })
+  let fetched = front != null && front.ok == true && front.out != null
+  let offline = front != null && front.ok != true
+  let hits = fetched ? front.out : (lastFront ?? [])
+  let extraHits = extra != null && extra.hits != null ? extra.hits : []
+  let frontIds = hits.map(h => h.id)
+  // The week's top, without what already shows on the front page, and numbered after it.
+  let week = extraHits.filter(h => indexOf(frontIds, h.id) < 0)
+  let stories = hits.map(h => {
+      id: h.id, rank: h.rank ?? null, title: h.title, points: h.points ?? 0, comments: h.comments ?? 0,
+      at: h.at ?? null,
+      url: h.url ?? "https://news.ycombinator.com/item?id=${h.id}",
+      site: split(match(h.url ?? "", "^https?://(?:www[.])?([^/]*)")[0] ?? "", "/")[0],
+      week: false
+    }) + week.map(h => {
+      id: h.objectID, rank: null, title: h.title, points: h.points ?? 0, comments: h.num_comments ?? 0,
+      at: h.created_at_i ?? null,
+      url: h.url ?? "https://news.ycombinator.com/item?id=${h.objectID}",
+      site: split(match(h.url ?? "", "^https?://(?:www[.])?([^/]*)")[0] ?? "", "/")[0],
+      week: true
+    })
+  // Where the week's top starts, for its heading in the list.
+  let weekStart = len(week) > 0 ? week[0].objectID : null
   let loading = now < loadingUntil
   let canMore = extra == null || len(extra.hits ?? []) < (extra.nbHits ?? 0)
+  let busy = asked > 0 && now - asked < 40
 
   onTap: url("https://news.ycombinator.com")
 
   Column {
-    gap: 4
+    gap: 3
     Row {
-      gap: 8
-      Text { text: "hacker news"; style: muted; color: orange; weight: 1 }
-      // How long ago the front page came in, so a list that stopped refreshing shows it.
-      if refreshedAt > 0 { Text { text: fmtAgo(refreshedAt, now); fontSize: 10; color: muted } }
+      gap: 6
+      align: center
+      Text { text: "hacker news"; style: muted; color: orange; weight: 1; maxLines: 1 }
+      if busy { Text { text: "checking"; font: mono; fontSize: 10; color: muted; maxLines: 1 } }
+      else if offline { Text { text: "offline"; font: mono; fontSize: 10; color: orange; maxLines: 1 } }
+      else if front == null { Text { text: "…"; font: mono; fontSize: 10; color: muted; maxLines: 1 } }
+      // Asks HN again now, past the five minutes and the fifteen.
+      Text {
+        text: "↻"
+        font: mono
+        fontSize: 14
+        color: busy ? muted : accent
+        padding: [8, 0]
+        maxLines: 1
+        onTap: {
+          haptic()
+          asked = now
+          loadingUntil = 0
+          refresh()
+        }
+      }
     }
     Column {
       scroll: true
@@ -50,18 +107,25 @@ widget "hacker news" {
       onPull: {
         want = 20
         loadingUntil = 0
+        asked = now
         refresh()
       }
       for s in stories key s.id {
         Column {
           gap: 0
           onTap: url(s.url)
+          if s.week && s.id == weekStart {
+            Text { text: "this week's top"; font: mono; fontSize: 9; color: alpha(accent, 0.75); padding: [0, 6, 0, 0]; maxLines: 1 }
+          }
           Text { text: s.title; fontSize: 13; maxLines: 2 }
           Row {
-            gap: 8
-            Text { text: "${s.points} pts"; fontSize: 10; color: muted; maxLines: 1 }
-            Text { text: "${s.comments} comments"; fontSize: 10; color: muted; maxLines: 1; onTap: url("https://news.ycombinator.com/item?id=${s.id}") }
-            Text { text: s.site; fontSize: 10; color: muted; maxLines: 1; weight: 1; align: end }
+            gap: 6
+            align: center
+            Text { text: s.rank ?? ""; font: mono; fontSize: 9; color: muted; width: 14; maxLines: 1 }
+            Text { text: s.at == null ? "…" : fmtAgo(s.at, now); font: mono; fontSize: 9; color: muted; width: 24; maxLines: 1 }
+            Text { text: "${s.points} pts"; font: mono; fontSize: 9; color: muted; maxLines: 1 }
+            Text { text: "${s.comments} ${s.comments == 1 ? "comment" : "comments"}"; font: mono; fontSize: 9; color: muted; maxLines: 1; onTap: url("https://news.ycombinator.com/item?id=${s.id}") }
+            Text { text: s.site; font: mono; fontSize: 9; color: alpha(accent, 0.75); weight: 1; align: end; maxLines: 1 }
           }
         }
       }
@@ -69,14 +133,18 @@ widget "hacker news" {
     if canMore {
       Text {
         text: loading ? "loading…" : len(stories) == 0 ? "fetching…" : "load 20 more"
-        fontSize: 11
+        font: mono
+        fontSize: 10
         color: loading ? muted : accent
         align: center
         padding: [0, 2]
+        maxLines: 1
         onTap: {
           if !loading {
+            haptic()
             want = want + 20
-            loadingUntil = now + 15
+            loadingUntil = now + 20
+            asked = now
           }
         }
       }

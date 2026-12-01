@@ -69,7 +69,7 @@ widget "backup" {
     fill: true
     gap: 3
     Row {
-      Text { text: "backup"; style: muted; weight: 1; maxLines: 1 }
+      Text { text: "backup"; style: muted; color: orange; weight: 1; maxLines: 1 }
       Text { text: stateText; style: small; color: stateColor }
     }
     if last != null {

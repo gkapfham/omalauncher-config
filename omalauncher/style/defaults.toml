@@ -16,7 +16,7 @@ font = "system"
 # Apps on home in a tile like a widget; false draws bare icons on the wallpaper.
 app-tiles = true
 
-# The strip of recently used apps above the prompt bar.
+# The strip of recently used apps above the prompt bar; what it shows is strip.owl in the widgets folder.
 recent-apps = true
 
 # The empty page left of home's leftmost, inviting a new face; false ends home at its own first page.
@@ -83,6 +83,9 @@ border-width = 2
 # App icons as silhouettes in the accent color, as on Omarchy, rather than in their own colors.
 monochrome = false
 
+# An installed icon pack's package name (Arcticons: "com.donnnno.arcticons") whose icons Android apps take; apps it doesn't cover keep their own. Unset: apps' own icons. Works with icons.monochrome.
+# pack = "…"
+
 [corners]
 # Multiplies every frame's corner radius: 0 square (Omarchy), 0.5 soft, 1 round like stock Android.
 scale = 0
@@ -123,6 +126,9 @@ border = "theme"
 border-width = 2
 
 [terminal]
+# New terminal windows in the launcher's own terminal rather than foot: the phone's keyboard as in any app, the theme and font set directly. foot stays installed, and terminals already open stay as they are.
+built-in = false
+
 # The terminals' font family; fc-list :spacing=100 lists those installed.
 font = "JetBrains Mono"
 
@@ -131,6 +137,10 @@ text = 12
 
 # The terminals' input as a normal text field, so the keyboard can suggest words and clipboard items, glide-type and dictate; false hides these but passes raw keys. Text reaches the terminal a word at a time. Takes effect when the keyboard next opens.
 keyboard-suggestions = true
+
+[window]
+# The ⌨ button in the corner of terminals and Linux apps, which shows or hides the phone's keyboard. Without it, a tap on the line with the cursor opens the keyboard (anywhere in the launcher's own terminal) and Android's back closes it.
+keyboard-button = true
 
 [gestures]
 # The app drawer, which swiping up opens: a panel's file name in ~/.config/omalauncher/widgets, by default drawer.owl; "none" leaves only tapping the bar to open drawer.owl. One that's gone or doesn't compile falls back to drawer.owl, then to .stock-drawer.owl, the drawer as it ships.

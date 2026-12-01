@@ -146,20 +146,22 @@ widget "now-playing" {
     }
   }
 
-  // The source app, with a live equalizer while it plays. Its room stays while it's quiet,
-  // so the name doesn't shift as playback starts and stops.
-  component AppLine() {
+  // The tile's name at the left, and what is playing it at the right, with a live equalizer while it plays.
+  component Heading() {
     Row {
-      align: center
       gap: 6
-      Box {
-        width: 14
-        height: 12
-        if playing {
-          Bars { }
+      align: center
+      Text { text: str.title; style: muted; color: orange; weight: 1; maxLines: 1 }
+      if cur != null {
+        Box {
+          width: 14
+          height: 12
+          if playing {
+            Bars { }
+          }
         }
+        Text { text: lower(cur.app ?? ""); font: mono; fontSize: 9; color: muted; maxLines: 1 }
       }
-      Text { text: lower(cur.app ?? ""); style: label; color: playing ? accent : muted; maxLines: 1; weight: 1 }
     }
   }
 
@@ -167,7 +169,7 @@ widget "now-playing" {
     Column {
       justify: center
       gap: 6
-      Text { text: str.title; style: muted }
+      Text { text: str.title; style: muted; color: orange; maxLines: 1 }
       Text { text: str.allow; style: small; maxLines: 3 }
     }
   } else {
@@ -175,20 +177,26 @@ widget "now-playing" {
       if tall {
         Column {
           gap: 10
+          Heading { }
           Art { src: null; icon: null; d: tallArt; dim: true }
           Text { text: str.nothing; style: body; color: muted }
           Text { text: str.start; style: small; color: muted; maxLines: 2 }
         }
       } else {
-        Row {
-          align: center
-          gap: 12
-          Art { src: null; icon: null; d: art; dim: true }
-          Column {
+        Column {
+          gap: 4
+          Heading { }
+          Row {
             weight: 1
-            gap: 2
-            Text { text: str.nothing; style: body; color: muted }
-            Text { text: str.start; style: small; color: muted; maxLines: 1 }
+            align: center
+            gap: 12
+            Art { src: null; icon: null; d: art; dim: true }
+            Column {
+              weight: 1
+              gap: 2
+              Text { text: str.nothing; style: body; color: muted }
+              Text { text: str.start; style: small; color: muted; maxLines: 1 }
+            }
           }
         }
       }
@@ -196,10 +204,10 @@ widget "now-playing" {
       if tall {
         Column {
           gap: 8
+          Heading { }
           Art { src: cur.art; icon: icon; d: tallArt; dim: stale }
           Column {
             gap: 2
-            AppLine { }
             Text { text: cur.title; style: body; bold: true; maxLines: 3 }
             Text { text: cur.artist ?? ""; style: small; color: muted; maxLines: 2 }
             Text { text: cur.album ?? ""; style: small; color: muted; maxLines: 1 }
@@ -224,17 +232,20 @@ widget "now-playing" {
           }
         }
       } else {
-        Row {
-          align: center
-          gap: 12
-          if !narrow {
-            Art { src: cur.art; icon: icon; d: art; dim: stale }
-          }
-          Column {
+        Column {
+          gap: 4
+          Heading { }
+          Row {
             weight: 1
-            gap: 2
-            AppLine { }
-            Text { text: cur.title; style: body; bold: true; maxLines: narrow ? 2 : roomy ? 2 : 1 }
+            align: center
+            gap: 12
+            if !narrow {
+              Art { src: cur.art; icon: icon; d: art; dim: stale }
+            }
+            Column {
+              weight: 1
+              gap: 2
+              Text { text: cur.title; style: body; bold: true; maxLines: narrow ? 2 : roomy ? 2 : 1 }
             Text { text: [cur.artist, narrow ? null : cur.album].filter(x => x != null).join(" · "); style: small; color: muted; maxLines: 1 }
             Spacer { weight: 1 }
             // It keeps its place with no duration known, so the text above it doesn't shift.
@@ -251,6 +262,7 @@ widget "now-playing" {
               Control { kind: "previous" }
               Control { kind: "toggle"; big: true }
               Control { kind: "next" }
+              }
             }
           }
         }

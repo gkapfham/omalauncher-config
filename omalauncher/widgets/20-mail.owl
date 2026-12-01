@@ -3,7 +3,7 @@ widget "mail" {
   order: 1
   size: 8x10
   minSize: 3x3
-  padding: 12
+  padding: 8
   requires { pacman: ["python", "nodejs"] }
 
   meta {
@@ -207,7 +207,7 @@ widget "mail" {
       height: 24
       gap: 6
       align: center
-      Text { text: "mail"; font: mono; fontSize: 12; color: muted; maxLines: 1; letterSpacing: 1 }
+      Text { text: "mail"; font: mono; fontSize: 12; color: orange; maxLines: 1; letterSpacing: 1 }
       if unread > 0 {
         Text { text: "${unread} new"; font: mono; fontSize: 12; color: accent; maxLines: 1 }
       }

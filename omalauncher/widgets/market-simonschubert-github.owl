@@ -12,6 +12,7 @@ widget "github" {
   }
   size: 6x4
   minSize: 3x3
+  padding: 8
 
   requires { pacman: ["github-cli", "jq"] }
 
@@ -73,8 +74,13 @@ widget "github" {
   source now = clock every 1m
 
   state tab = "notes"
+  // When the ↻ was tapped, so the heading says "checking" until the answer is in.
+  state asked = 0
 
   let d = gh == null ? null : gh.out
+  // A fetch asked for is on its way, or took too long to keep saying so.
+  let busy = asked > 0 && now - asked < 30
+  let offline = gh != null && gh.ok != true
   // The tile's size: narrow stacks the counts, a short one leaves the pull requests out.
   let narrow = (tileWidth ?? 999) < 200
   let roomy = (tileHeight ?? 0) >= 200
@@ -83,17 +89,17 @@ widget "github" {
   component Count(label, n, hot) {
     Column {
       gap: 0
-      Text { text: label; style: label; maxLines: 1 }
-      Text { text: "${n}"; style: title; color: (n ?? 0) > 0 ? hot : muted }
+      Text { text: label; font: mono; fontSize: 9; color: muted; maxLines: 1 }
+      Text { text: "${n}"; font: mono; fontSize: 20; bold: true; color: (n ?? 0) > 0 ? hot : muted; maxLines: 1 }
     }
   }
 
-  // The same, smaller, for a tile too short for the title style.
+  // The same, smaller, for a tile too short for the big number.
   component TinyCount(label, n, hot) {
     Column {
       gap: 0
-      Text { text: label; fontSize: 10; color: muted; maxLines: 1 }
-      Text { text: "${n}"; fontSize: 20; bold: true; color: (n ?? 0) > 0 ? hot : muted }
+      Text { text: "${n}"; font: mono; fontSize: 15; bold: true; color: (n ?? 0) > 0 ? hot : muted; maxLines: 1 }
+      Text { text: label; font: mono; fontSize: 9; color: muted; maxLines: 1 }
     }
   }
 
@@ -116,18 +122,17 @@ widget "github" {
     }
   }
 
-  // A pull request in the tile: muted "#12 repo" and how long ago it moved, then its title.
+  // A pull request in the tile: mono "#12 repo" and how long ago it moved, then its title.
   component PrLine(repo, num, title, updated, href) {
     Column {
-      gap: 1
+      gap: 0
       onTap: url(href)
+      Text { text: "#${num} ${repo}"; font: mono; fontSize: 9; color: alpha(accent, 0.75); maxLines: 1 }
       Row {
-        Text { text: "#${num} ${repo}"; fontSize: 11; color: muted; weight: 1; maxLines: 1 }
-        if wide {
-          Text { text: fmtAgo(parseTime(updated), now); fontSize: 10; color: muted }
-        }
+        gap: 6
+        Text { text: title; fontSize: 12; weight: 1; maxLines: 1 }
+        if updated != null { Text { text: fmtAgo(parseTime(updated), now); font: mono; fontSize: 9; color: muted; width: 26; align: end; maxLines: 1 } }
       }
-      Text { text: title; fontSize: 12; maxLines: 1 }
     }
   }
 
@@ -149,16 +154,40 @@ widget "github" {
   onTap: url("https://github.com/notifications")
 
   Column {
-    gap: 6
-    Text { text: "github"; style: muted }
+    gap: 4
+    Row {
+      gap: 6
+      align: center
+      Text { text: "github"; style: muted; color: orange; weight: 1; maxLines: 1 }
+      if busy { Text { text: "checking"; font: mono; fontSize: 10; color: muted; maxLines: 1 } }
+      else if offline { Text { text: "offline"; font: mono; fontSize: 10; color: orange; maxLines: 1 } }
+      else if gh == null { Text { text: "…"; font: mono; fontSize: 10; color: muted; maxLines: 1 } }
+      // Asks GitHub again now instead of at the next five minutes.
+      Text {
+        text: "↻"
+        font: mono
+        fontSize: 14
+        color: busy ? muted : accent
+        width: 34
+        align: end
+        maxLines: 1
+        onTap: { haptic(); asked = now; refresh() }
+      }
+    }
     if gh != null && gh.ok == false {
-      Text { text: str.failed; style: small }
-      Button { text: str.retry; onTap: refresh() }
+      Row {
+        gap: 6
+        Text { text: str.failed; font: mono; fontSize: 9; color: muted; weight: 1; maxLines: 2 }
+        Text { text: str.retry; font: mono; fontSize: 10; color: accent; maxLines: 1; onTap: { asked = now; refresh() } }
+      }
     } else if d == null {
       Text { text: "…"; style: muted }
     } else if d.auth == false {
-      Text { text: str.notSignedIn; style: small }
-      Button { text: str.signIn; onTap: terminal("gh auth login", "github") }
+      Row {
+        gap: 6
+        Text { text: str.notSignedIn; font: mono; fontSize: 9; color: muted; weight: 1; maxLines: 2 }
+        Text { text: str.signIn; font: mono; fontSize: 10; color: accent; maxLines: 1; onTap: terminal("gh auth login", "github") }
+      }
     } else {
       if narrow {
         Row {
@@ -177,7 +206,7 @@ widget "github" {
         Column {
           scroll: true
           weight: 1
-          gap: 4
+          gap: 5
           for p in d.mine key p.url {
             PrLine { repo: replace(p.repo, "-" + (d.login ?? ""), ""); num: p.number; title: p.title; updated: p.updated; href: p.url }
           }

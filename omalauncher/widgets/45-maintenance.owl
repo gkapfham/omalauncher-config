@@ -1,7 +1,7 @@
 widget "maintenance" {
   size: 8x4
   minSize: 4x3
-  padding: 12
+  padding: 8
 
   meta {
     owl: 17
@@ -54,7 +54,7 @@ widget "maintenance" {
     fill: true
     Row {
       align: center
-      Text { text: "maintenance"; style: muted; maxLines: 1 }
+      Text { text: "maintenance"; style: muted; color: orange; maxLines: 1 }
       Spacer { weight: 1 }
       if saving { Text { text: st.state == "saving" ? "saving…" : "restoring…"; style: small; color: yellow } }
     }

@@ -1,57 +1,71 @@
 widget "recent" {
-  meta { owl: 17; description: "The apps you opened last, as many icons as the tile has room for, each as big as a grid cell: tap one to open it."; version: "0.2"; license: "MIT"; category: "system" }
+  meta { owl: 17; description: "The apps you opened last, under a small title, spread evenly across the tile: as many icons as there's room for, each about a cell big. Tap one to open it."; version: "0.3"; license: "MIT"; category: "system" }
 
   // First time on home: page 1, above everything else. Move or resize it on the phone; layout.toml keeps that.
   page: 1
   order: 0
-  size: 8x1
+  size: 8x3
   minSize: 1x1
-  // A tile's own margin, so the icons keep off its edge.
-  padding: [4, 2]
 
   // The phone's own list, last opened first: Android and Linux apps, owl apps and shortcuts alike. No shell involved.
   source r = android.recent
 
-  // The tile is a grid of icons that grows with it: one row of them on a one-row tile, two on two, eight across a
-  // tile eight cells wide, and so on. An icon is a little smaller than the cell it sits in, so the row keeps air
-  // between icons and off the tile's edge; the leftovers of the tile's width and height become wider gaps.
-  // How much of its cell an icon takes: 0.8 keeps a little air around each; lower leaves more, higher fills the tile.
-  let fill = 0.8
-  let gap = 6
-  let padX = 4
-  let padY = 2
-  // Left below the row, so the icons keep a little more air at the bottom than above them: the row sits at the top
-  // of the tile's room and this much of it is the room under it.
-  let padBottom = 18
-  let cellsW = max(1, cols ?? 8)
-  let cellsH = max(1, rows ?? 1)
-  let room = min(((tileWidth ?? 400) - 2 * padX) / cellsW, ((tileHeight ?? 44) - padY - padBottom) / cellsH)
-  let icon = clamp(round(room * fill), 20, 44)
-  // How many fit, each with a gap after it: width and height leave a gap's worth of slack for the last one.
-  let across = clamp(floor(((tileWidth ?? 400) - 2 * padX + gap) / (icon + gap)), 1, cellsW)
-  let down = clamp(floor(((tileHeight ?? 44) - padY - padBottom + gap) / (icon + gap)), 1, cellsH)
-  let apps = take(r ?? [], across * down)
+  // The tile's room, inside the margin it keeps off its own edge.
+  let padX = 6
+  let padY = 4
+  let gapMin = 6
+  let availW = (tileWidth ?? 400) - 2 * padX
+  let availH = (tileHeight ?? 44) - 2 * padY
+  // The title takes a line at the top; a tile too short for one shows the icons alone.
+  let titleRoom = availH >= 130 ? 18 : 0
+
+  // Icons sit in rows across the tile, one per grid column it is wide, up to eight: a wider tile doesn't end up
+  // with its icons packed into a strip. Taller tiles get more rows, up to three.
+  let across = clamp(max(1, cols ?? 8), 1, 8)
+  let all = r ?? []
+  let maxDown = clamp(floor((availH - titleRoom + gapMin) / (24 + gapMin)), 1, 3)
+  let down = clamp(ceil(len(all) / across), 1, maxDown)
+
+  // An icon takes the smaller of its share of the width and of the height, a little under a cell so the rows keep
+  // air; it never shrinks below a legible size, nor grows past a tile's worth of an app icon.
+  let shareW = (availW - (across - 1) * gapMin) / across
+  let shareH = (availH - titleRoom - (down - 1) * gapMin) / max(1, down)
+  let icon = clamp(round(min(shareW, shareH) * 0.88), 20, 112)
+  // What the icons leave of the width is shared out between them, so a full row reaches both edges evenly and a
+  // short last row lines up with the columns above it instead of drifting to the edge.
+  let gap = clamp(round((availW - across * icon) / max(1, across - 1)), gapMin, 96)
+  let apps = take(all, across * down)
 
   Column {
-    // The row starts at the tile's top and what padBottom leaves of its height stays under it, so the icons sit a
-    // little above the tile's middle rather than in it.
     fill: true
-    justify: start
-    Grid {
-      columns: across
-      gap: gap
-      fill: width
-      for a in apps key a.key {
-        Box {
+    gap: 0
+    if titleRoom > 0 {
+      Text { text: "recents"; style: muted; color: orange; maxLines: 1 }
+    }
+    // The rows take what the title leaves, sharing it evenly above, between and below them.
+    Column {
+      weight: 1
+      fill: true
+      justify: spaceEvenly
+      for row in chunk(apps, across) {
+        Row {
           fill: width
+          gap: gap
           align: center
-          onTap: { haptic(); open(a.key) }
-          Image { src: a.icon; size: icon; fit: contain; label: a.name }
+          for a in row key a.key {
+            Image {
+              src: a.icon
+              size: icon
+              fit: contain
+              label: a.name
+              onTap: { haptic(); open(a.key) }
+            }
+          }
         }
       }
     }
     if len(apps) == 0 {
-      Text { text: "recent apps"; style: muted; align: center; weight: 1 }
+      Text { text: "no recent apps"; style: muted; align: center; weight: 1 }
     }
   }
 }

@@ -1,13 +1,13 @@
 widget "pi spend" {
   size: 8x5
   minSize: 3x3
-  padding: 12
+  padding: 8
   requires { pacman: ["python"] }
 
   meta {
     owl: 17
     description: "What pi has cost today: the dollars, the tokens and the sessions it recorded, the last week as a chart, and the OpenCode Go quota when pi-quotas is set up. No API key, no network: it reads pi's own logs"
-    version: "1.0"
+    version: "1.1"
     license: "MIT"
     category: "system"
   }
@@ -19,8 +19,16 @@ widget "pi spend" {
 
   // The last good answer, so a run that fails doesn't blank the tile.
   state last = null persist
-  on u first { if u.ok { last = u.out } }
-  on u { if u.ok { last = u.out } }
+  // When the ↻ was tapped, so the heading says "checking" until the answer is in.
+  state asked = 0
+  on u first {
+    if u.ok { last = u.out }
+    asked = 0
+  }
+  on u {
+    if u.ok { last = u.out }
+    asked = 0
+  }
 
   let raw = u != null && u.ok ? u.out : last
   let failed = raw == null
@@ -40,6 +48,9 @@ widget "pi spend" {
   // Dollars: cents are enough above a dollar, thousandths below it, as small spends sit near zero.
   let money = cost >= 1 ? fmtNum(cost, 2) : fmtNum(cost, 3)
   let weekMoney = weekCost >= 1 ? fmtNum(weekCost, 2) : fmtNum(weekCost, 3)
+  // A run asked for is on its way, or took too long to keep saying so; a failed one left what it last had.
+  let busy = asked > 0 && now - asked < 30
+  let offline = u != null && u.ok != true
 
   onTap: launcher("agents")
 
@@ -49,25 +60,37 @@ widget "pi spend" {
       Row {
         align: center
         gap: 8
-        Text { text: label; style: small; font: mono; color: muted; width: 34 }
+        Text { text: label; font: mono; fontSize: 9; color: muted; width: 34 }
         Progress { value: w.pct ?? 0; max: 100; color: (w.pct ?? 0) >= 85 ? red : (w.pct ?? 0) >= 60 ? yellow : accent; fill: width; weight: 1 }
-        Text { text: "${round(w.pct ?? 0)}%"; style: small; bold: true; width: 34; align: end }
-        Text { text: "resets ${fmtTime(now + (w.resetIn ?? 0), "HH:mm")}"; style: small; color: muted; maxLines: 1 }
+        Text { text: "${round(w.pct ?? 0)}%"; font: mono; fontSize: 9; bold: true; width: 34; align: end }
+        Text { text: "resets ${fmtTime(now + (w.resetIn ?? 0), "HH:mm")}"; font: mono; fontSize: 9; color: muted; maxLines: 1 }
       }
     }
   }
 
   Column {
-    gap: 4
+    gap: 3
     fill: true
     Row {
       align: center
       gap: 6
-      Text { text: "pi spend"; style: muted; maxLines: 1 }
-      Spacer { weight: 1 }
-      if running > 0 {
-        Spacer { size: 7; radius: 4; background: green }
-        Text { text: running == 1 ? "running" : "${running} running"; style: small; color: green; maxLines: 1 }
+      Text { text: "pi spend"; style: muted; color: orange; weight: 1; maxLines: 1 }
+      if running > 0 { Text { text: running == 1 ? "● running" : "● ${running} running"; font: mono; fontSize: 10; color: green; maxLines: 1 } }
+      if busy { Text { text: "checking"; font: mono; fontSize: 10; color: muted; maxLines: 1 } }
+      else if offline { Text { text: "offline"; font: mono; fontSize: 10; color: orange; maxLines: 1 } }
+      // Adds up pi's logs again now instead of at the next two minutes.
+      Text {
+        text: "↻"
+        font: mono
+        fontSize: 14
+        color: busy ? muted : accent
+        padding: [8, 0]
+        maxLines: 1
+        onTap: {
+          haptic()
+          asked = now
+          refresh()
+        }
       }
     }
     Row {
@@ -82,10 +105,11 @@ widget "pi spend" {
       }
       Column {
         gap: 0
-        Text { text: "today"; style: small; color: muted; maxLines: 1 }
+        Text { text: "today"; font: mono; fontSize: 9; color: muted; maxLines: 1 }
         Text {
           text: failed ? (u == null ? "reading" : (u.err ?? "no logs yet")) : "${fmtNum(tokens, {compact: true})} tokens · ${sessions} ${sessions == 1 ? "session" : "sessions"}"
-          style: small
+          font: mono
+          fontSize: 9
           color: muted
           maxLines: 1
         }
@@ -95,18 +119,23 @@ widget "pi spend" {
     Row {
       align: center
       gap: 6
-      Text { text: "7 days"; style: small; color: muted; maxLines: 1 }
+      Text { text: "7 days"; font: mono; fontSize: 9; color: muted; maxLines: 1 }
       Spacer { weight: 1 }
-      Text { text: "$" + weekMoney + " · " + fmtNum(weekTokens, {compact: true}) + " tokens"; style: small; color: muted; maxLines: 1 }
+      Text { text: "$" + weekMoney + " · " + fmtNum(weekTokens, {compact: true}) + " tokens"; font: mono; fontSize: 9; color: muted; maxLines: 1 }
     }
     if quota != null {
       Quota { label: "5h"; w: quota.rolling ?? null }
       Quota { label: "week"; w: quota.weekly ?? null }
     } else if quotaError != null {
-      Text { text: "quota: ${quotaError}"; style: small; color: muted; maxLines: 1 }
+      Text { text: "quota: ${quotaError}"; font: mono; fontSize: 9; color: muted; maxLines: 1 }
     }
     if model != null {
-      Text { text: "most used: ${model}"; style: small; color: muted; maxLines: 1 }
+      Row {
+        gap: 6
+        align: center
+        Text { text: "most used"; font: mono; fontSize: 9; color: muted; maxLines: 1 }
+        Text { text: model; font: mono; fontSize: 9; color: alpha(accent, 0.75); weight: 1; align: end; maxLines: 1 }
+      }
     }
   }
 }

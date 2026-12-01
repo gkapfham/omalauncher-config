@@ -84,7 +84,7 @@ widget "agenda" {
     Row {
       gap: 6
       align: center
-      Text { text: "agenda"; font: mono; fontSize: 11; color: muted; weight: 1; maxLines: 1; letterSpacing: 1 }
+      Text { text: "agenda"; font: mono; fontSize: 11; color: orange; weight: 1; maxLines: 1; letterSpacing: 1 }
       if stale {
         Text {
           text: since != null ? "offline ${since}" : "offline"

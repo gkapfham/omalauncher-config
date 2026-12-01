@@ -652,21 +652,42 @@ panel "app drawer" {
     }
     // Home's pages as a strip above the bar: a tap turns home to one, as Super+1…9 does, and the drawer goes with it.
     // The numbers are the launcher's: 0 is the face left of page 1, then 1, 2, 3… for the pages of tiles after it.
-    Flow {
+    // A pill is as wide as its label, and the labels fill the rows evenly: as many rows as they take at about 330 dp,
+    // and each row breaks where its share of that width runs out (about 18 dp of padding and 7 dp a character at
+    // fontSize 10), so no row ends with a couple of stray pills while the ones above it run on.
+    let pillGap = 5
+    let stripW = sum(map(pages, p => 18 + 7 * len(p.label))) + pillGap * max(len(pages) - 1, 0)
+    let stripRows = clamp(ceil(stripW / 330), 1, max(1, len(pages)))
+    // Where each pill ends, gaps included, so the rows can break between them.
+    let stripEnds = map(range(len(pages)), i => sum(map(take(pages, i + 1), p => 18 + 7 * len(p.label))) + pillGap * i)
+    // The pills' edges: the first, where each row's share of the width runs out (each row keeping at least one pill,
+    // and leaving one for each row after it), and the last.
+    let stripEdges = flatten([[0], map(range(1, stripRows), j => clamp(count(stripEnds, e => e <= stripW * j / stripRows), j, len(pages) - stripRows + j)), [len(pages)]])
+    let stripRowsOf = map(range(stripRows), j => take(drop(pages, stripEdges[j]), stripEdges[j + 1] - stripEdges[j]))
+    Column {
       visible: !searching && iconPicking == "" && len(pages) > 1
       fill: width
-      gap: 5
+      gap: pillGap
       padding: [5, 8, 12, 2]
-      for p in pages key p.key {
-        Text {
-          text: p.label
-          fontSize: 10
-          color: muted
-          background: surface
-          radius: 13 * corners
-          padding: [8, 5]
-          maxLines: 1
-          onTap: { haptic(); launcher("page:${p.n}") }
+      for row in stripRowsOf {
+        Row {
+          fill: width
+          gap: pillGap
+          justify: start
+          // A row of labels too long for the screen wraps rather than running off it.
+          wrap: true
+          for p in row key p.key {
+            Text {
+              text: p.label
+              fontSize: 10
+              color: muted
+              background: surface
+              radius: 13 * corners
+              padding: [8, 5]
+              maxLines: 1
+              onTap: { haptic(); launcher("page:${p.n}") }
+            }
+          }
         }
       }
     }

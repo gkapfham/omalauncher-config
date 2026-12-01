@@ -1,9 +1,9 @@
 widget "netbird" {
   size: 8x5
   minSize: 2x1
-  meta { owl: 12; description: "Whether this phone's NetBird VPN is on, the exit node it routes through and its public IP (ipinfo.io), and your net's peers via the NetBird API, with their exit nodes switched on or off"; version: "2.1"; license: "MIT"; category: "system" }
+  meta { owl: 12; description: "Whether this phone's NetBird VPN is on, the exit node it routes through and its public IP (ipinfo.io), and your net's peers, subnets, DNS and latency via the NetBird API, with their exit nodes switched on or off"; version: "2.2"; license: "MIT"; category: "system" }
 
-  requires { pacman: ["iproute2"] }
+  requires { pacman: ["iproute2", "iputils"] }
 
   // A personal access token from app.netbird.io (Team → your user, or a service user, → Create token),
   // typed on the screen. Kept encrypted on the phone, never in this file or on Linux; it only ever
@@ -14,6 +14,7 @@ widget "netbird" {
   state myId = "" persist   // the peer marked as this phone, for phones where ip can't see the tunnel
   state busy = ""           // the peer whose exit node is being switched
   state routeRes = null     // the routes endpoint's answer
+  state pingIps = ""        // the connected peers' addresses, for the latency source
 
   // NetBird cloud. A token is a personal access token from the dashboard, never a setup key (those add peers).
   source api = http(token == null ? null : "https://api.netbird.io/api/peers", {Authorization: "Token ${token}"}) every 1m timeout 15s json status
@@ -24,6 +25,12 @@ widget "netbird" {
   // Where this phone's traffic reaches the internet (through the exit node when one is used).
   source pub = http("https://ipinfo.io/json") every 5m timeout 10s json
   source now = clock every 1m
+  // The net's nameserver groups (custom DNS; MagicDNS' own domain comes from a peer's DNS name), and the
+  // groups each peer belongs to. Both change rarely, so they're only asked for now and then.
+  source groupList = http(token == null ? null : "https://api.netbird.io/api/groups", {Authorization: "Token ${token}"}) every 10m timeout 15s json status
+  source nsGroups = http(token == null ? null : "https://api.netbird.io/api/dns/nameservers", {Authorization: "Token ${token}"}) every 10m timeout 15s json status
+  // Round-trip to each connected peer through the tunnel, as "ip ms" lines (no line for one that doesn't answer).
+  source ping = cmd("ips=${sh(pingIps)}; for ip in $ips; do echo $ip $(ping -c 2 -W 1 -n -q $ip 2>/dev/null | grep 'rtt' | cut -d= -f2 | cut -d/ -f2); done") every 2m timeout 40s status
 
   let hasKey = token != null
   // What was typed or pasted, with any spaces and line breaks taken out.
@@ -39,6 +46,21 @@ widget "netbird" {
   let apiSays = api == null || api.out == null ? "" : api.out.message ?? ""
   let peers = (apiOk ? api.out : null) ?? []
   let routes = routeList != null && routeList.ok ? (routeList.out ?? []) : []
+  let groupOk = groupList != null && groupList.ok
+  let dnsOk = nsGroups != null && nsGroups.ok
+
+  // The net's other routed networks: subnets behind a peer, not the exit nodes above.
+  let subnetRoutes = routes.filter(r => r.network != "0.0.0.0/0" && r.network != "::/0").map(r => {
+    network: r.network ?? "",
+    on: r.enabled == true,
+    peer: peers.find(d => d.id == r.peer)
+  })
+  // MagicDNS' domain is the rest of a peer's DNS name ("kairos" + "." + domain).
+  let anyDns = peers.map(d => d.dns_label ?? d.fqdn ?? "").find(n => len(split(n, ".")) > 1) ?? ""
+  let dnsDomain = anyDns == "" ? "" : join(drop(split(anyDns, "."), 1), ".")
+  // The custom nameservers the net hands its peers, as "ip" or "ip:port" (a nameserver group holds several).
+  let dnsNs = dnsOk ? (nsGroups.out ?? []).filter(n => n.enabled != false).map(n => join((n.nameservers ?? []).map(s => (s.ip ?? "") + (s.port == null || s.port == 53 ? "" : ":${s.port}")), ", ")).filter(t => t != "") : []
+  let nsLine = join(dnsNs, ", ")
 
   // An exit node is a peer a route sends 0.0.0.0/0 (and ::/0) to; the route's enabled flag is what the
   // dashboard's exit node switch sets, and what the routes endpoint changes.
@@ -73,6 +95,9 @@ widget "netbird" {
   // Without a peer marked by hand, the one the internet sees this phone from is this phone.
   let autoMe = pub == null || pub.ip == null ? null : peers.find(d => (d.connection_ip ?? "") == pub.ip && (exitPeer == null || d.id != exitPeer.id))
   let me = myDev ?? autoMe
+  // Latency: the ping source's "ip ms" pairs, one line per peer that answered.
+  let pings = ping == null || !ping.ok ? [] : lines(ping.out).map(l => words(l)).filter(w => len(w) > 1 && num(w[1]) != null)
+  let latRows = pings.map(w => { ip: w[0], ms: num(w[1]) })
 
   let rows = peers.map(d => {
     id: d.id,
@@ -84,6 +109,11 @@ widget "netbird" {
     pending: d.approval_required == true && d.connected != true,
     expired: d.login_expired == true,
     seen: parseTime(d.last_seen) == null ? "" : fmtAgo(parseTime(d.last_seen), now),
+    ms: (pings.find(w => w[0] == (d.ip ?? "")) ?? [])[1],
+    mode: d.connected != true ? "" : d.relayed == true ? "relayed" : "direct",
+    ver: split(d.version ?? "", "+")[0],
+    // The net's groups this peer is in, without its own (NetBird makes one named after it) and "All".
+    tags: (len(d.groups ?? []) > 0 ? d.groups : (d.group_ids ?? []).map(id => groupOk ? groupList.out.find(g => g.id == id) : null)).map(g => g == null ? "" : (g.name ?? "")).filter(n => n != "" && n != (d.name ?? "") && n != "All"),
     mine: d.id == (me == null ? "" : me.id),
     exitOf: exitPeer != null && d.id == exitPeer.id,
     exit4: exitPut.find(x => x.peer == d.id && x.network == "0.0.0.0/0"),
@@ -93,6 +123,13 @@ widget "netbird" {
   })
   let vpnOn = localIp != null || (me != null && me.connected == true)
   let myIp = localIp ?? (me == null ? "" : me.ip ?? "")
+  // The tile's latency line: the exit node's when one is in use, else the nearest peer's. This phone
+  // answers its own tunnel address at 0 ms (a second peer entry for the same device does too), so it's left out.
+  let latExit = exitPeer == null ? null : latRows.find(x => x.ip == (exitPeer.ip ?? ""))
+  let latFast = latRows.sortBy(x => x.ms).find(x => x.ms > 0 && x.ip != myIp)
+  let latShow = latExit ?? latFast
+  let latPeer = latShow == null ? null : peers.find(d => (d.ip ?? "") == latShow.ip)
+  let latLine = latShow == null ? "" : "${round(latShow.ms)} ms" + (latPeer == null ? "" : "  ·  ${latPeer.name ?? ""}")
   let needPick = localIp == null && me == null && apiOk
   // "none" only when the routes are known: with no token nothing says which exit node is in use.
   let exitLabel = exitPeer != null ? exitPeer.name ?? "?" : routeList != null && routeList.ok ? "none" : "…"
@@ -106,20 +143,26 @@ widget "netbird" {
 
   onTap: screen()
 
+  // What the latency source pings: the peers the net has connected now. Every peer list change asks again.
+  on api first { pingIps = join((api == null || !api.ok ? [] : api.out).filter(d => d.connected == true && (d.ip ?? "") != "").map(d => d.ip), " ") }
+
   component Dot(on) {
     Spacer { size: 8; radius: 4; background: on ? green : alpha(muted, 0.5) }
   }
 
   // The tile packs the same facts tighter as it's resized smaller: one line at a single row, a short list at two.
   let h = tileHeight ?? 999
-  // Room for one more line: a 3x3 tile has just enough for the address and the exit node.
-  let roomy = h >= 170
   // A title-sized state needs a wider tile than 3 cells; "connected" is cut to "connect…" there.
   let wide = (tileWidth ?? 0) >= 460
   // Secondary text: the theme's muted halfway to the text color, as some themes' muted is too faint to read.
   let dim = mix(muted, foreground, 0.5)
   let count = api == null ? "…" : "${online}/${len(peers)}"
   let stateLabel = vpnOn ? "connected" : needPick ? "which?" : "off"
+  // Secondary facts for the tile: the public location, and how many subnets the net routes.
+  let routeCount = routeList == null || !routeList.ok ? null : len(subnetRoutes)
+  let geoLine = pub == null || pub.ip == null ? "" : "${pub.city ?? "?"}, ${pub.country ?? "?"}" + (routeCount == null || routeCount == 0 ? "" : "  ·  ${routeCount} routes")
+  // The tile's DNS line: the net's MagicDNS domain, else the nameservers it hands its peers.
+  let dnsLine = dnsDomain != "" ? "dns: ${dnsDomain}" : nsLine != "" ? "dns: ${nsLine}" : ""
 
   if h < 110 {
     Column {
@@ -139,31 +182,43 @@ widget "netbird" {
     Column {
       gap: 3
       fill: true
+      // The lines spread over the tile's height, so a taller tile doesn't leave a gap at the bottom.
+      justify: spaceBetween
       Row {
         align: center
         gap: 6
-        Text { text: "netbird"; style: muted; color: dim; weight: 1 }
+        Text { text: "netbird"; style: muted; color: orange; weight: 1; maxLines: 1 }
         if problem == null {
           Text { text: count; style: small; color: dim; maxLines: 1 }
         }
         Dot { on: vpnOn }
       }
-      // The state, and while the VPN is off, the way to turn it on.
-      Text { text: stateLabel; style: body; bold: true; color: vpnOn ? green : dim; maxLines: 1 }
+      // The state, with the tunnel address beside it while the VPN is on.
+      Row {
+        align: center
+        gap: 8
+        Text { text: stateLabel; style: body; bold: true; color: vpnOn ? green : dim; maxLines: 1; weight: 1 }
+        Text { text: myIp; style: small; font: mono; color: foreground; maxLines: 1; visible: vpnOn }
+      }
       if vpnOn {
-        Text { text: myIp; style: small; font: mono; maxLines: 1 }
-        Text { text: "exit: ${exitLabel}"; style: small; color: exitPeer != null ? accent : dim; maxLines: 1 }
-        Text { text: "${pub.city}, ${pub.country}"; style: small; color: dim; maxLines: 1; visible: roomy && pub.city != null }
+        Row {
+          gap: 6
+          Text { text: "exit: ${exitLabel}"; style: small; color: exitPeer != null ? accent : dim; maxLines: 1; weight: 1 }
+          Text { text: latLine; style: small; font: mono; color: dim; maxLines: 1; visible: latLine != "" }
+        }
+        Text { text: geoLine; style: small; color: dim; maxLines: 1; visible: h >= 155 && geoLine != "" }
       } else if needPick {
         Text { text: "tap: mark this phone"; style: small; color: dim; maxLines: 1 }
       }
       if problem != null {
         Text { text: problem; style: small; color: hasKey ? red : yellow; maxLines: 1 }
       }
-      Text { text: onLine; style: small; color: dim; maxLines: 1; visible: apiOk && h >= 175 }
-      Spacer { weight: 1 }
+      Text { text: onLine; style: small; color: dim; maxLines: 1; visible: apiOk && problem == null && h >= 155 }
+      Text { text: dnsLine; style: small; color: dim; maxLines: 1; visible: vpnOn && problem == null && h >= 160 && dnsLine != "" }
       if !vpnOn && !needPick {
         Button { text: "turn on"; color: accent; onTap: androidApp("io.netbird.client") }
+      } else if vpnOn && h >= 205 {
+        Button { text: "open app"; color: dim; onTap: androidApp("io.netbird.client") }
       }
     }
   } else {
@@ -178,10 +233,14 @@ widget "netbird" {
     Text { text: stateLabel; style: wide ? "title" : "body"; bold: true; color: vpnOn ? green : dim; maxLines: 1 }
     Text { text: vpnOn ? myIp : needPick ? "tap: mark this phone" : "VPN not running"; style: small; font: mono; color: vpnOn ? foreground : dim; maxLines: 1 }
     if vpnOn {
-      Text { text: "exit: ${exitLabel}"; style: small; color: exitPeer != null ? accent : dim; maxLines: 1 }
+      Row {
+        gap: 8
+        Text { text: "exit: ${exitLabel}"; style: small; color: exitPeer != null ? accent : dim; maxLines: 1; weight: 1 }
+        Text { text: latLine; style: small; font: mono; color: dim; maxLines: 1; visible: latLine != "" }
+      }
     }
-    Text { text: pub.city == null ? "" : "${pub.city}, ${pub.country}"; style: small; color: dim; maxLines: 1; visible: roomy && pub.city != null }
-    Text { text: onLine; style: small; color: dim; maxLines: 1; visible: apiOk }
+    Text { text: geoLine; style: small; color: dim; maxLines: 1; visible: h >= 300 && geoLine != "" }
+    Text { text: onLine; style: small; color: dim; maxLines: 1; visible: apiOk && h >= 330 }
     Spacer { weight: 1 }
     if problem != null {
       Text { text: problem; style: small; color: hasKey ? red : yellow; maxLines: 1 }
@@ -223,6 +282,37 @@ widget "netbird" {
         Row {
           Text { text: "network"; style: small; color: dim; width: 90 }
           Text { text: pub.org ?? "…"; style: small; font: mono; maxLines: 1; weight: 1 }
+        }
+      }
+      // The subnets the net routes behind a peer, and which of them are on.
+      if len(subnetRoutes) > 0 {
+        Column {
+          gap: 4
+          Text { text: "routes"; style: small; color: dim; maxLines: 1 }
+          for s in subnetRoutes key s.network {
+            Row {
+              align: center
+              gap: 10
+              Text { text: s.network; style: small; font: mono; maxLines: 1; weight: 1 }
+              Text { text: s.peer == null ? "" : (s.peer.name ?? ""); style: small; color: dim; maxLines: 1 }
+              Text { text: s.on ? "on" : "off"; style: small; color: s.on ? accent : dim; width: 36; align: end; maxLines: 1 }
+            }
+          }
+        }
+      }
+      // MagicDNS' domain, and the custom nameservers the net hands its peers.
+      if hasKey && !rejected {
+        Column {
+          gap: 4
+          Text { text: "dns"; style: small; color: dim; maxLines: 1 }
+          Row {
+            Text { text: "magicdns"; style: small; color: dim; width: 104; maxLines: 1 }
+            Text { text: dnsDomain != "" ? dnsDomain : "—"; style: small; font: mono; maxLines: 1; weight: 1 }
+          }
+          Row {
+            Text { text: "nameservers"; style: small; color: dim; width: 104; maxLines: 1 }
+            Text { text: nsLine != "" ? nsLine : "none set"; style: small; font: mono; color: nsLine != "" ? foreground : dim; maxLines: 1; weight: 1 }
+          }
         }
       }
       Spacer { height: 1; fill: width; background: alpha(muted, 0.25) }
@@ -269,7 +359,9 @@ widget "netbird" {
                   weight: 1
                   Text { text: d.name + (d.mine ? "  (this phone)" : d.exitOf ? "  (exit in use)" : ""); style: body; bold: true; maxLines: 1 }
                   Text { text: "${d.ip}  ·  ${d.os}"; style: small; font: mono; color: dim; maxLines: 1 }
+                  Text { text: "${d.ver == "" ? "" : "v" + d.ver}${d.mode == "" ? "" : (d.ver == "" ? "" : "  ·  ") + d.mode}${len(d.tags) == 0 ? "" : "  ·  " + join(take(d.tags, 3), ", ")}"; style: small; color: dim; maxLines: 1; visible: d.ver != "" || d.mode != "" || len(d.tags) > 0 }
                 }
+                Text { text: d.ms == null ? "" : "${round(num(d.ms))} ms"; style: small; font: mono; color: dim; width: 60; align: end; maxLines: 1; visible: d.ms != null }
                 Text { text: d.on ? "online" : d.pending ? "approval" : d.expired ? "login expired" : d.seen; style: small; color: d.on ? green : d.pending || d.expired ? yellow : dim; width: 96; align: end; maxLines: 2; visible: !d.on }
                 if localIp == null && (me == null || d.id == myId) {
                   Button { text: d.id == myId ? "not mine" : "mine"; color: dim; onTap: myId = d.id == myId ? "" : d.id }

@@ -403,7 +403,7 @@ widget "storage" {
     Column {
       gap: 6
       Row {
-        Text { text: "Storage"; style: muted; weight: 1 }
+        Text { text: "storage"; style: muted; color: orange; weight: 1; maxLines: 1 }
         Text { text: narrow ? "${round(pct)}%" : "${round(pct)}% used"; style: muted }
       }
       Text {

@@ -45,7 +45,7 @@ widget "restore" {
     fill: true
     gap: 3
     Row {
-      Text { text: "restore"; style: muted; weight: 1 }
+      Text { text: "restore"; style: muted; color: orange; weight: 1; maxLines: 1 }
       Text { text: st == null ? "ready" : st.state; style: small; color: stateColor }
     }
     if last != null {

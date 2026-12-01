@@ -379,10 +379,10 @@ widget "today" {
       Column {
         gap: 0
         weight: 1
-        Text { text: label; style: label; color: muted; maxLines: 1 }
+        Text { text: label; font: mono; fontSize: 9; color: muted; maxLines: 1 }
         Text { text: value; style: body; maxLines: 1 }
         if sub != null {
-          Text { text: sub; style: small; color: muted; maxLines: 1 }
+          Text { text: sub; font: mono; fontSize: 9; color: muted; maxLines: 1 }
         }
       }
     }
@@ -394,8 +394,8 @@ widget "today" {
       gap: 0
       weight: 1
       align: center
-      Text { text: label; style: label; color: muted; maxLines: 1; align: center }
-      Text { text: value; style: small; color: tint; maxLines: 1; align: center }
+      Text { text: label; font: mono; fontSize: 9; color: muted; maxLines: 1; align: center }
+      Text { text: value; font: mono; fontSize: 10; color: tint; maxLines: 1; align: center }
     }
   }
 
@@ -404,13 +404,21 @@ widget "today" {
     Row {
       gap: 12
       align: center
-      Text { text: label; style: small; color: muted; width: 118; maxLines: 1 }
-      Text { text: value; style: small; weight: 1; align: end; maxLines: 2 }
+      Text { text: label; font: mono; fontSize: 9; color: muted; width: 118; maxLines: 1 }
+      Text { text: value; font: mono; fontSize: 9; weight: 1; align: end; maxLines: 2 }
     }
   }
 
   Column {
     gap: 0
+
+    Row {
+      gap: 6
+      align: center
+      Text { text: str.today; style: muted; color: orange; weight: 1; maxLines: 1 }
+      Text { text: fmtTime(now, "HH:mm"); font: mono; fontSize: 10; color: muted; maxLines: 1 }
+    }
+    Spacer { height: 4 }
     // A short tile (a 3x3 on the landscape home screen) gets the date on one line, so the forecast row still fits,
     // and so does a narrow one, where the month won't fit beside the big day.
     if short || narrow {
@@ -449,15 +457,15 @@ widget "today" {
           Column {
             gap: 0
             weight: 1
-            Text { text: str.sky("${int(code)}"); style: small; align: end; maxLines: 1 }
-            Text { text: "↑${round(num(daily.temperature_2m_max[0]))}° ↓${round(num(daily.temperature_2m_min[0]))}°"; style: small; color: muted; align: end; maxLines: 1; padding: [0, 0, 0, 5] }
+            Text { text: str.sky("${int(code)}"); font: mono; fontSize: 9; align: end; maxLines: 1 }
+            Text { text: "↑${round(num(daily.temperature_2m_max[0]))}° ↓${round(num(daily.temperature_2m_min[0]))}°"; font: mono; fontSize: 9; color: muted; align: end; maxLines: 1; padding: [0, 0, 0, 5] }
           }
         }
       }
-      Text { text: "${str.feels} ${round(num(cur.apparent_temperature))}° · ${lower(place)}"; style: small; color: muted; maxLines: 1 }
+      Text { text: "${str.feels} ${round(num(cur.apparent_temperature))}° · ${lower(place)}"; font: mono; fontSize: 9; color: muted; maxLines: 1 }
       // Rain in the next two hours, when there is any to mention.
       if nowcast != null && !low {
-        Text { text: nowcast; style: small; color: raining ? cyan : muted; maxLines: 1 }
+        Text { text: nowcast; font: mono; fontSize: 9; color: raining ? cyan : muted; maxLines: 1 }
       }
       if !low {
         Spacer { weight: 1 }
@@ -491,9 +499,9 @@ widget "today" {
               gap: 0
               weight: 1
               align: center
-              Text { text: lower(fmtTime(parseTime(daily.time[i]), "EEE")); style: label; color: muted; align: center }
+              Text { text: lower(fmtTime(parseTime(daily.time[i]), "EEE")); font: mono; fontSize: 9; color: muted; align: center }
               Text { text: get(dayIcons, "${int(daily.weather_code[i])}", ""); font: icon; fontSize: 18; align: center }
-              Text { text: "${round(num(daily.temperature_2m_max[i]))}° ${round(num(daily.temperature_2m_min[i]))}°"; style: small; align: center; maxLines: 1 }
+              Text { text: "${round(num(daily.temperature_2m_max[i]))}° ${round(num(daily.temperature_2m_min[i]))}°"; font: mono; fontSize: 9; align: center; maxLines: 1 }
             }
           }
           if !narrow {
@@ -504,20 +512,20 @@ widget "today" {
                 gap: 4
                 align: center
                 Text { text: ""; font: icon; fontSize: 14; color: yellow; width: 28 }
-                Text { text: sun[0]; style: small; maxLines: 1; weight: 1 }
+                Text { text: sun[0]; font: mono; fontSize: 9; maxLines: 1; weight: 1 }
               }
               Row {
                 gap: 4
                 align: center
                 Text { text: ""; font: icon; fontSize: 14; color: orange; width: 28 }
-                Text { text: sun[1]; style: small; maxLines: 1; weight: 1 }
+                Text { text: sun[1]; font: mono; fontSize: 9; maxLines: 1; weight: 1 }
               }
             }
           }
         }
       }
     } else {
-      Text { text: (lat == null && geo != null) || wxFailed ? str.offline : str.loading; style: small; color: muted }
+      Text { text: (lat == null && geo != null) || wxFailed ? str.offline : str.loading; font: mono; fontSize: 9; color: muted }
     }
   }
 

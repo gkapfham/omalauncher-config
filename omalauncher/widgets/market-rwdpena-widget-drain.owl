@@ -952,7 +952,7 @@ python3 ~/.cache/owl-usage/owl-usage.py --quiet --quick""")
     gap: 4
     Row {
       align: center
-      Text { text: "widget drain"; style: muted; weight: 1; maxLines: 1 }
+      Text { text: "widget drain"; style: muted; color: orange; weight: 1; maxLines: 1 }
       if totalPct != null {
         Text {
           text: "${totalPct}%/d"

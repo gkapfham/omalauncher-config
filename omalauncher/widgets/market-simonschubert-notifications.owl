@@ -1,5 +1,6 @@
 widget "notifications" {
   size: 3x4
+  padding: 8
   minSize: 3x3
   requires { pacman: [] }
   meta { description: "Your phone's notifications on the home screen, newest first, with a count per app. Tap one to open it, × to dismiss it; tap the tile for all of them by app, and the ones that came before"; version: "1.4"; license: "MIT"; category: "productivity"; owl: 16 }
@@ -92,7 +93,7 @@ widget "notifications" {
         weight: 1
         gap: 0
         let age = now - i.time
-        Text { text: i.time == null ? lower(i.app) : "${lower(i.app)} · ${age < 60 ? str.now : age < 3600 ? str.minutes(floor(age / 60)) : age < 86400 ? str.hours(floor(age / 3600)) : str.days(floor(age / 86400))}"; style: label; color: muted; maxLines: 1 }
+        Text { text: i.time == null ? lower(i.app) : "${lower(i.app)} · ${age < 60 ? str.now : age < 3600 ? str.minutes(floor(age / 60)) : age < 86400 ? str.hours(floor(age / 3600)) : str.days(floor(age / 86400))}"; font: mono; fontSize: 9; color: muted; maxLines: 1 }
         if i.title != "" {
           Text { text: i.title; style: small; bold: true; maxLines: 1 }
         }
@@ -115,7 +116,7 @@ widget "notifications" {
     gap: 8
     Row {
       align: center
-      Text { text: str.title; style: muted; weight: 1 }
+      Text { text: str.title; style: muted; color: orange; weight: 1; maxLines: 1 }
       if len(items) > 0 {
         Text { text: "${n.count}"; style: label; bold: true; color: accent; background: alpha(accent, 0.2); padding: [7, 1]; radius: 9; align: center; width: len("${n.count}") * 7 + 16 }
       }
@@ -181,7 +182,7 @@ widget "notifications" {
       Dot { app: i.app; d: 16 }
       let age = now - i.time
       let when = i.time == null ? "" : age < 60 ? str.now : age < 3600 ? str.minutes(floor(age / 60)) : age < 86400 ? str.hours(floor(age / 3600)) : str.days(floor(age / 86400))
-      Text { text: "${lower(i.app)} · ${when} · ${(i.title ?? "") != "" ? i.title : i.text}"; style: label; color: muted; maxLines: 1; weight: 1 }
+      Text { text: "${lower(i.app)} · ${when} · ${(i.title ?? "") != "" ? i.title : i.text}"; font: mono; fontSize: 9; color: muted; maxLines: 1; weight: 1 }
     }
   }
 
@@ -195,7 +196,7 @@ widget "notifications" {
         weight: 1
         gap: 0
         let age = now - i.time
-        Text { text: i.time == null ? lower(i.app) : "${lower(i.app)} · ${age < 60 ? str.now : age < 3600 ? str.minutes(floor(age / 60)) : age < 86400 ? str.hours(floor(age / 3600)) : str.days(floor(age / 86400))}"; style: label; color: muted; maxLines: 1 }
+        Text { text: i.time == null ? lower(i.app) : "${lower(i.app)} · ${age < 60 ? str.now : age < 3600 ? str.minutes(floor(age / 60)) : age < 86400 ? str.hours(floor(age / 3600)) : str.days(floor(age / 86400))}"; font: mono; fontSize: 9; color: muted; maxLines: 1 }
         if i.title != "" {
           Text { text: i.title; style: small; color: muted; maxLines: 1 }
         }

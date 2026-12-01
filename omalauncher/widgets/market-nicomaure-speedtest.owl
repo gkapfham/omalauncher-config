@@ -1,12 +1,12 @@
 widget "speedtest" {
   size: 9x10
   minSize: 3x3
-  padding: 12
+  padding: 8
 
   meta {
     owl: 12
     description: "One-tap internet speed test powered by Fast.com (Netflix CDN) and Cloudflare, in your theme's colors: download, upload, ping, jitter, history, and a CLI."
-    version: "2.0"
+    version: "2.1"
     license: "MIT"
     category: "system"
   }
@@ -60,8 +60,8 @@ widget "speedtest" {
   let tw = tileWidth ?? 380
   let th = tileHeight ?? 440
   let wide = tw >= 300
-  let dial = clamp(th - 240, 110, 220)
-  let vs = th >= 400 ? 30 : th >= 340 ? 24 : 20
+  let dial = clamp(th * 0.52, 110, 290)
+  let vs = th >= 500 ? 36 : th >= 400 ? 30 : th >= 340 ? 24 : 20
 
   // Ping only gates the top tier, so the grade and the gauge always agree
   let tier = down <= 0 ? 0 : (down >= 100 && ping <= 45) ? 4 : down >= 25 ? 3 : down >= 10 ? 2 : 1
@@ -70,15 +70,6 @@ widget "speedtest" {
 
   // Normalized 0..1 gauge deflection (smooth curve so 10..250 Mbps all read clearly); while testing it follows progress
   let gaugeRatio = running ? clamp(progress / 100, 0.08, 0.95) : clamp(sqrt(clamp(down, 0, 250) / 250), 0, 1)
-
-  let toggleEngineCmd = """
-    d="$HOME/.local/share/omalauncher/speedtest"
-    mkdir -p "$d"
-    sf="$d/status.json"
-    if [ -s "$sf" ]; then
-      jq -c '.engine = (if .engine == "cloudflare" then "fast" else "cloudflare" end)' "$sf" > "$sf.tmp" && mv "$sf.tmp" "$sf"
-    fi
-  """
 
   // Set (not toggle) the engine and only write when it changes, so a handler needs no `if` (owl 9)
   let setFastCmd = """
@@ -348,9 +339,12 @@ https://speed.cloudflare.com/__down?bytes=25000000&s=3"
   component Gauge(dialSize) {
     Canvas {
       size: dialSize
+      // Everything is measured off the size the dial actually got, so when the tile leaves it less room than it
+      // asked for the ring and its readout shrink together instead of the text pushing out of the ring.
+      let d = min(width, height)
       let cx = width / 2
       let cy = height / 2
-      let r = min(width, height) / 2 - 8
+      let r = d / 2 - 8
       // Outer ring, red when the last run failed
       circle(cx, cy, r + 4, stroke: alpha(failed ? cBad : cAccent, running ? 0.4 : 0.18), width: 1.5)
       // Track (225° to 495°) and its ticks
@@ -367,31 +361,20 @@ https://speed.cloudflare.com/__down?bytes=25000000&s=3"
       }
       // Readout
       let mainVal = running ? "${progress}%" : downText
-      text(running ? phase : failed ? "ERROR" : (engine == "fast" ? "FAST.COM" : "CLOUDFLARE"), cx, cy - r * 0.58, size: dialSize * 0.075, color: failed ? cBad : cMuted, align: center, bold: true)
-      text(mainVal, cx, cy + dialSize * 0.06, size: dialSize * 0.19, color: failed ? cBad : foreground, align: center, bold: true)
-      text(running ? "TESTING" : "Mbps", cx, cy + r * 0.52, size: dialSize * 0.085, color: cAccent, align: center, bold: true)
-      text(running ? "● LIVE" : failed ? "● FAILED" : "● READY", cx, cy + r * 0.80, size: dialSize * 0.07, color: running ? cJit : failed ? cBad : cMuted, align: center, bold: true)
+      text(running ? phase : failed ? "ERROR" : (engine == "fast" ? "FAST.COM" : "CLOUDFLARE"), cx, cy - r * 0.58, size: d * 0.075, color: failed ? cBad : cMuted, align: center, bold: true)
+      text(mainVal, cx, cy + d * 0.06, size: d * 0.19, color: failed ? cBad : foreground, align: center, bold: true)
+      text(running ? "TESTING" : "Mbps", cx, cy + r * 0.52, size: d * 0.085, color: cAccent, align: center, bold: true)
+      text(running ? "● LIVE" : failed ? "● FAILED" : "● READY", cx, cy + r * 0.80, size: d * 0.07, color: running ? cJit : failed ? cBad : cMuted, align: center, bold: true)
     }
   }
 
   component Stat(label, val, unit, tint, vs) {
-    Box {
-      weight: 1
-      padding: [10, 12]
-      radius: 10 * corners
-      background: cCard
-      border: 1
-      borderColor: alpha(tint, 0.3)
-      Column {
-        gap: 2
-        Text { text: label; fontSize: 10; font: mono; bold: true; color: cMuted; letterSpacing: 1; maxLines: 1 }
-        Row {
-          gap: 5
-          align: bottom
-          Text { text: val; fontSize: vs; font: mono; bold: true; color: tint; maxLines: 1 }
-          Text { text: unit; fontSize: 10; font: mono; color: cMuted; maxLines: 1 }
-        }
-      }
+    Row {
+      gap: 8
+      align: bottom
+      Text { text: label; font: mono; fontSize: 11; color: cMuted; weight: 1; maxLines: 1 }
+      Text { text: val; fontSize: vs; font: mono; bold: true; color: tint; maxLines: 1 }
+      Text { text: unit; font: mono; fontSize: 10; color: cMuted; width: 34; maxLines: 1; padding: [0, 0, 0, 2] }
     }
   }
 
@@ -401,36 +384,22 @@ https://speed.cloudflare.com/__down?bytes=25000000&s=3"
 
     if wide {
       Row {
-        gap: 8
+        gap: 6
         align: center
         Text {
-          text: running ? "◌ ${phase}" : failed ? "⚠ SPEEDTEST" : "⚡ SPEEDTEST"
-          fontSize: 17
-          font: mono
-          bold: true
-          color: failed ? cBad : cAccent
+          text: running ? phase : failed ? "speedtest offline" : "speedtest"
+          style: muted
+          fontSize: 15
+          color: failed ? cBad : orange
+          weight: 1
           maxLines: 1
         }
         Text {
           text: grade
-          fontSize: 10
+          fontSize: 12
           font: mono
-          bold: true
-          letterSpacing: 1
           color: failed ? cBad : tierColor
-          weight: 1
-          align: end
           maxLines: 1
-        }
-        Box {
-          width: 66
-          padding: [6, 4]
-          radius: 6 * corners
-          background: cCardHi
-          border: 1
-          borderColor: cLine
-          onTap: { haptic(); screen() }
-          Text { text: "INFO ⤢"; fontSize: 10; font: mono; bold: true; color: foreground; align: center; maxLines: 1 }
         }
       }
 
@@ -442,57 +411,75 @@ https://speed.cloudflare.com/__down?bytes=25000000&s=3"
         Gauge { dialSize: dial }
       }
 
-      Row {
-        gap: 8
-        Stat { label: "DOWNLOAD"; val: downText; unit: "Mbps"; tint: cAccent; vs: vs }
-        Stat { label: "UPLOAD"; val: upText; unit: "Mbps"; tint: cUp; vs: vs }
-      }
-      Row {
-        gap: 8
-        Stat { label: "PING"; val: pingText; unit: "ms"; tint: cPing; vs: vs }
-        Stat { label: "JITTER"; val: jitterText; unit: "ms"; tint: cJit; vs: vs }
+      // One line per number: its name at the left, the reading at the right, as the other tiles' rows do.
+      Column {
+        gap: 2
+        Stat { label: "download"; val: downText; unit: "Mbps"; tint: cAccent; vs: vs }
+        Stat { label: "upload"; val: upText; unit: "Mbps"; tint: cUp; vs: vs }
+        Stat { label: "ping"; val: pingText; unit: "ms"; tint: cPing; vs: vs }
+        Stat { label: "jitter"; val: jitterText; unit: "ms"; tint: cJit; vs: vs }
       }
 
-      if running {
-        Column {
-          gap: 4
-          Progress { value: progress; max: 100; color: cAccent; track: cCard; animate value: spring() }
-          Text { text: stepText; fontSize: 10; font: mono; color: cMuted; maxLines: 1 }
+      // The progress bar and its line keep their room whether or not a test runs: they stay here the whole time, so
+      // the dial above keeps its size and nothing below shifts when a test starts or its results come in.
+      Column {
+        gap: 4
+        Progress { value: progress; max: 100; color: cAccent; track: cCard; animate value: spring() }
+        Text { text: stepText; fontSize: 10; font: mono; color: running ? cAccent : cMuted; maxLines: 1 }
+      }
+
+      // Both engines stay on show, so neither seems gone: the one the next test will use is in the accent color and
+      // bold, the other muted. Tap either to pick it; cli opens the terminal, info the full screen.
+      Row {
+        gap: 6
+        align: center
+        Text {
+          text: "fast.com"
+          font: mono
+          fontSize: 12
+          bold: engine == "fast"
+          color: engine == "fast" ? cAccent : cMuted
+          padding: [3, 2]
+          maxLines: 1
+          onTap: { haptic(); run(setFastCmd) }
         }
-      } else {
-        Row {
-          gap: 8
-          align: center
-          Box {
-            width: 96
-            padding: [6, 4]
-            radius: 6 * corners
-            background: cCardHi
-            border: 1
-            borderColor: cLine
-            onTap: { haptic(); run(toggleEngineCmd) }
-            Text { text: engine == "fast" ? "FAST.COM" : "CLOUDFLARE"; fontSize: 10; font: mono; bold: true; color: cAccent; align: center; maxLines: 1 }
-          }
-          Box {
-            width: 64
-            padding: [6, 4]
-            radius: 6 * corners
-            background: cCardHi
-            border: 1
-            borderColor: cLine
-            onTap: { haptic(); terminal(termCmd, "Speedtest CLI") }
-            Text { text: ">_ CLI"; fontSize: 10; font: mono; bold: true; color: foreground; align: center; maxLines: 1 }
-          }
-          Text {
-            text: failed ? "TAP TO RETRY ↻" : "TAP TO TEST ↻"
-            fontSize: 10
-            font: mono
-            bold: true
-            color: failed ? cBad : cAccent
-            weight: 1
-            align: end
-            maxLines: 1
-          }
+        Text {
+          text: "cloudflare"
+          font: mono
+          fontSize: 12
+          bold: engine == "cloudflare"
+          color: engine == "cloudflare" ? cAccent : cMuted
+          padding: [3, 2]
+          maxLines: 1
+          onTap: { haptic(); run(setCloudflareCmd) }
+        }
+        Text {
+          text: "cli"
+          font: mono
+          fontSize: 12
+          color: foreground
+          padding: [3, 2]
+          maxLines: 1
+          onTap: { haptic(); terminal(termCmd, "Speedtest CLI") }
+        }
+        Text {
+          text: "info"
+          font: mono
+          fontSize: 12
+          color: accent
+          padding: [3, 2]
+          maxLines: 1
+          onTap: { haptic(); screen() }
+        }
+        Text {
+          text: running ? "testing" : failed ? "retry ↻" : "test ↻"
+          fontSize: 12
+          font: mono
+          color: failed ? cBad : running ? cMuted : cAccent
+          weight: 1
+          align: end
+          padding: [3, 2]
+          maxLines: 1
         }
       }
     } else {
@@ -501,7 +488,7 @@ https://speed.cloudflare.com/__down?bytes=25000000&s=3"
         weight: 1
         align: center
         justify: spaceBetween
-        Text { text: running ? phase : failed ? "⚠ SPEEDTEST" : "⚡ SPEEDTEST"; fontSize: 12; font: mono; bold: true; color: failed ? cBad : cAccent; maxLines: 1 }
+        Text { text: running ? phase : failed ? "speedtest offline" : "speedtest"; style: muted; color: failed ? cBad : orange; maxLines: 1 }
         Box {
           onTap: { haptic(); run(runTestCmd) }
           Gauge { dialSize: 88 }
@@ -509,6 +496,30 @@ https://speed.cloudflare.com/__down?bytes=25000000&s=3"
         Text { text: "↓ ${downText} · ↑ ${upText} Mbps"; fontSize: 10; font: mono; bold: true; color: foreground; maxLines: 1 }
         Text { text: "Ping ${pingText} · Jitter ${jitterText}"; fontSize: 9; font: mono; color: cMuted; maxLines: 1 }
         Text { text: failed ? "tap to retry" : running ? stepText : "tap to test"; fontSize: 9; font: mono; color: failed ? cBad : cMuted; maxLines: 1 }
+        // The two engines, small: a narrow tile keeps the switch too, the one in use in the accent color.
+        Row {
+          gap: 10
+          Text {
+            text: "fast.com"
+            font: mono
+            fontSize: 9
+            bold: engine == "fast"
+            color: engine == "fast" ? cAccent : cMuted
+            padding: [3, 1]
+            maxLines: 1
+            onTap: { haptic(); run(setFastCmd) }
+          }
+          Text {
+            text: "cloudflare"
+            font: mono
+            fontSize: 9
+            bold: engine == "cloudflare"
+            color: engine == "cloudflare" ? cAccent : cMuted
+            padding: [3, 1]
+            maxLines: 1
+            onTap: { haptic(); run(setCloudflareCmd) }
+          }
+        }
       }
     }
   }
