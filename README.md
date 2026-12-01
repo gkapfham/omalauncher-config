@@ -1,7 +1,8 @@
 # omalauncher setup
 
 This repository is the whole configuration of omalauncher on this phone: the home layout, the face, every widget, the
-drawer, the swipe-down controls, the terminal key bar, the style, the hand-installed fonts, and the pi setup around them.
+drawer, the swipe-down controls, the terminal key bar, the recent-apps strip, the style, the hand-installed fonts, and the
+pi setup around them.
 It is kept in git and uploaded to Google Drive so a new phone, a reinstall, or a bad edit costs nothing.
 
 It also carries the tools that make that true: `save.sh`, `restore.sh`, `drive.js`, `owl-config`, and the **backup** and
@@ -14,14 +15,15 @@ It also carries the tools that make that true: `save.sh`, `restore.sh`, `drive.j
 | | |
 | --- | --- |
 | Phone | Pixel 9a running Arch Linux ARM inside omalauncher |
-| Launcher | omalauncher 0.17.0, OWL language level 17 |
-| Theme | `vitamin` |
-| Wallpaper | `image-1793586720734.png` from the `vitamin` theme's backgrounds |
+| Launcher | omalauncher 1.14.0 (`versionCode` 50), OWL language level 28 |
+| Theme | `nz-mountains-and-lakes` |
+| Wallpaper | `image-1795998692932.png` from the `nz-mountains-and-lakes` theme's backgrounds |
 | Font | `Maple Mono NF`, terminal `Maple Mono NF:style=SemiBold` |
-| Grid | 8 columns, about 15 rows |
-| Swipe up | `drawer.owl` — the app drawer |
+| Grid | 8 columns, 16 rows |
+| Swipe up | `drawer.owl` — the app drawer (left at the default) |
 | Swipe down | `controls.owl` — toggles, volume, battery, screen, media, alarm, notifications |
-| Home | a face, then six pages of tiles, then a maintenance page |
+| Home | a face, then nine pages of tiles |
+| Strip | `strip.owl` — the recent apps above home's prompt bar |
 | Backups | local git plus Google Drive → `omalauncher-backups`, newest 10 |
 
 ---
@@ -30,11 +32,11 @@ It also carries the tools that make that true: `save.sh`, `restore.sh`, `drive.j
 
 | here | lives at |
 | --- | --- |
-| `omalauncher/widgets/*.owl` | `~/.config/omalauncher/widgets/` — widgets, the face, the drawer, the controls panel, the key bar, the backup app |
+| `omalauncher/widgets/*.owl` | `~/.config/omalauncher/widgets/` — widgets, the face, the drawer, the controls panel, the key bar, the recent-apps strip, the backup app |
 | `omalauncher/style/style.toml`, `defaults.toml` | `~/.config/omalauncher/style/` — theme, background, tiles, terminal font, gestures |
 | `omalauncher/home/layout.toml` | `~/.config/omalauncher/home/` — pages, faces, every tile and its cell |
 | `omalauncher/agent` | `~/.config/omalauncher/agent` — the default coding agent (`pi`) |
-| `omarchy/themes/`, `omarchy/backgrounds/` | `~/.config/omarchy/` — the `vitamin` theme and wallpapers |
+| `omarchy/themes/`, `omarchy/backgrounds/` | `~/.config/omarchy/` — the nine Omarchy themes installed here (`nz-mountains-and-lakes` in use) and their wallpapers |
 | `fonts.tar.zst` | `~/.local/share/fonts/` — the hand-installed Maple Mono NF family, zstd-compressed |
 | `pi/agent/extensions/`, `settings.json`, `keybindings.json`, `open-tui.json`, `themes/` | `~/.pi/agent/` — pi's setup |
 | `pi/agent/skills/google-workspace/` | `~/.pi/agent/skills/` — the OAuth + Google APIs skill the agenda uses |
@@ -44,6 +46,7 @@ It also carries the tools that make that true: `save.sh`, `restore.sh`, `drive.j
 | `bin/owl-config` | `~/.local/bin/` — the backup/restore CLI behind the tiles and the app |
 | `bin/owl-usage` | `~/.local/bin/` — today's pi spend, read from pi's session logs, behind `40-pi-spend.owl` |
 | `bin/owl-papers` | `~/.local/bin/` — what's new on arXiv, behind `50-papers.owl` |
+| `omalauncher/papers/queries` | `~/.config/owl-papers/queries` — the arXiv searches the papers tile runs |
 | `bin/omarchy-sshd` | `/usr/local/bin/` — starts sshd on port 2222 for `sshd.owl` |
 | `drive.js`, `drive-backup.sh` | the Google Drive side of the backup |
 | `save.sh`, `restore.sh` | snapshot to git, and apply a snapshot |
@@ -53,6 +56,8 @@ Deliberately **not** saved:
 - `~/.pi/agent/auth.json` (API keys) and `~/.pi/agent/sessions/` (conversations);
 - Google OAuth tokens in `~/.pi/google-workspace/tokens/`;
 - widget `persist` state and `secret` values — the launcher keeps those in Android app data, not in files;
+- `~/.config/owl-repos/repos`, the repos tile's list of repositories (`save.sh` does not copy it yet — put it back by
+  hand, one `owner/name` per line);
 - caches: `widgets/.preview`, `.check`, `.errors`, `.inbox`, `.market*.json`, `.removed/`, and `.stock-*` files;
 - Android apps and their data, icon caches, and the launcher APK itself.
 
@@ -63,17 +68,21 @@ Deliberately **not** saved:
 The file follows the Omarchy look. `defaults.toml` next to it lists every setting, its default and its range; when
 something here is ignored, `style/errors.txt` says why.
 
-- `theme = "vitamin"` — an Omarchy theme directory under `~/.config/omarchy/themes/vitamin`.
-- `background = "image-1793586720734.png"` — from `~/.config/omarchy/backgrounds/vitamin/`.
+- `theme = "nz-mountains-and-lakes"` — an Omarchy theme directory under
+  `~/.config/omarchy/themes/nz-mountains-and-lakes`.
+- `background = "image-1795998692932.png"` — from `~/.config/omarchy/backgrounds/nz-mountains-and-lakes/`.
 - `font = "Maple Mono NF"` — all launcher and widget text.
-- `[home] columns = 9` — the grid is nine cells wide, not the stock six. Every tile's width below is in these cells.
-- `[home] single-page = true` — only matters on foldables; it does not collapse the pages.
-- `[widgets] opacity = 0.93`, `border-width = 0` — the tiles' glass without a border.
+- `[home] columns = 8` — the grid is eight cells wide, not the stock six. Every tile's width below is in these cells.
+- `[home] recent-apps = false`, `empty-page-left = false` — no recents row of the launcher's own above the grid and no
+  empty page kept on the left; `05-recent.owl` is the recents tile instead, and the face is the page on the left.
+- `[widgets] opacity = 0.93`, `frost = true`, `border-width = 0` — the tiles' glass, frosted, without a border.
+- `[screens] gaps-out = 4`, `border-width = 1` — the launcher's own full-screen panels (settings, style, the stores) sit
+  closer to the edges, with a thinner outline.
 - `[icons] monochrome = true` — app icons are silhouettes in the theme's foreground.
 - `[corners] scale = 1` — round, stock-Android corners. Omarchy's own default is square (`0`).
 - `[status-bar] shown = false` — the Android status bar is hidden on home; the face has its own bar.
 - `[terminal] font = "Maple Mono NF:style=SemiBold"` — the font inside terminal windows and terminal tiles.
-- `[gestures] swipe-up = "drawer.owl"`, `swipe-down = "controls.owl"`.
+- `[gestures] swipe-down = "controls.owl"` — swipe up is left at its default, `drawer.owl`.
 
 The theme's colours give every widget `accent`, `foreground`, `muted`, `background`, `surface`, `red`, `green`,
 `yellow`, `orange`, `blue`, `cyan`, `magenta` and the rest, so a theme change retints everything.
@@ -87,17 +96,21 @@ rewrites the file when a tile is moved; edits here show within a second, and `ho
 
 | Page | What is on it |
 | --- | --- |
-| first | the **omarchy** face (a whole page left of the first tile page) |
-| page 2 | quick settings 8×2 at (0,0); agenda 8×12 at (0,2); sshd 8×1 at (0,14) |
-| page 3 | mail 8×15 at (0,0) |
-| page 4 | notifications 8×5 at (0,0); today 8×6 at (0,5); now-playing 8×4 at (0,11) |
-| page 5 | storage 8×8 at (0,0); backup 4×5 at (0,8); restore 4×5 at (4,8); recent apps 8×2 at (0,13) |
-| page 6 | speedtest 8×10 at (0,0); netbird 8×5 at (0,10) |
-| page 7 | hacker news 8×15 at (0,0) |
-| page 8 | pi spend 8×5 at (0,0); maintenance 8×3 at (0,5) |
+| 1 | the **omarchy** face (a whole page left of page 2) |
+| 2 | quick settings 8×2 at (0,0); agenda 8×14 at (0,2) |
+| 3 | mail 8×13 at (0,0); recent apps 8×3 at (0,13) |
+| 4 | notifications 8×5 at (0,0); today 8×7 at (0,5); now-playing 8×4 at (0,12) |
+| 5 | hacker news 8×16 at (0,0) |
+| 6 | papers 8×16 at (0,0) |
+| 7 | pi spend 8×6 at (0,0); dev logs 8×5 at (0,6); GitHub inbox 4×5 at (0,11); repos 4×5 at (4,11) |
+| 8 | power 8×6 at (0,0); widget drain 8×10 at (0,6) |
+| 9 | speedtest 8×10 at (0,0); netbird 8×4 at (0,10); sshd 8×2 at (0,14) |
+| 10 | storage 8×9 at (0,0); backup 4×4 at (0,9); restore 4×4 at (4,9); maintenance 8×3 at (0,13) |
 
-Pages 2 to 7 fill all 15 rows. Page 8 is the newest one and has rows to spare; every tile can be dragged anywhere, and
-each file declares a starting size of its own.
+Every page fills all 16 rows, and each file declares a starting size of its own, so a tile dropped somewhere new keeps
+that size. Every tile can be dragged anywhere, including onto another page. `home/page-names.txt` gives the pages names
+for `owl-pages` (the drawer's page strip); its entries are all commented out right now, so a page takes the name of what
+it holds.
 
 ---
 
@@ -124,73 +137,82 @@ update could overwrite them; the backup keeps this edited version.
 
 ## The widgets
 
+### `market-rat0sh1-quick-settings.owl` — quick settings
+Page 2, 8×2. Wi-Fi, mobile data, media, the torch, Do Not Disturb and Bluetooth in one row of square tiles, set in the
+theme's font. The switches read `android.modes`, `android.volume` and `android.sim`, so no adb is involved; where a
+launcher may not switch something itself, the tile opens the Android panel that can. Long-press the torch for a
+brightness slider, DND for its levels. A tile taller than it is wide (home on its side in landscape) stacks them
+instead. No packages needed.
+
 ### `30-agenda.owl` — Google Calendar
-Page 2, 9×13. The next days of every selected Google calendar, today first. `owl-agenda json` runs every 10 minutes (60 s
+Page 2, 8×14. The next days of every selected Google calendar, today first. `owl-agenda json` runs every 10 minutes (90 s
 timeout), so the tile does not need pi running. Tapping opens a two-week screen; pull down to refresh. With no account,
 it shows the `owl-agenda login` command. Requires `python` and `nodejs`.
 
-### `market-rat0sh1-quick-settings.owl` — quick settings
-Page 2, 9×2. Wi-Fi, mobile data, torch, media, Do Not Disturb and btop in one row of square tiles. Wi-Fi, data, torch and
-DND are read from Android; the tiles open the relevant Android panel where a launcher may not switch them. Long-press
-torch for a brightness slider, long-press DND for its levels. Requires `btop`; it fetches JetBrains Mono and Nerd Font
-symbols from GitHub, so offline it falls back to plain glyphs.
+### `20-mail.owl` — Gmail
+Page 3, 8×13. The inbox through `owl-mail` every 5 minutes (90 s timeout), in two parts: messages from a person that the
+subject or snippet suggests want a reply, then the rest. A tap opens the message, a pull refreshes, and with no account
+the tile shows the `owl-mail login` command. Requires `python` and `nodejs`.
+
+### `05-recent.owl` — recent apps
+Page 3, 8×3. The apps you opened last, from `android.recent` with no shell involved: as many icons as the tile has room
+for, spread evenly, one per grid column up to eight and up to three rows, so a wide tile does not pack them into a strip.
+A tap opens the app; a tile too short for the title shows the icons alone.
+
+### `market-simonschubert-notifications.owl` — notifications
+Page 4, 8×5. The phone's notifications newest first, with a count per app: a tap opens one, **×** dismisses it. Tapping
+the tile lists them by app, with **earlier** for the older ones, **clear**, and an **all caught up** when nothing is left.
+Android leaves ongoing/foreground notifications out, as in `controls.owl`. No packages needed.
 
 ### `10-today.owl` — date and weather
-Page 3, 9×5. Date, current conditions, feels-like, high/low, and the next days, with sun times. Weather comes from
+Page 4, 8×7. Date, current conditions, feels-like, high/low, and the next days, with sun times. Weather comes from
 Open-Meteo and the location from `ipwho.is` by IP; tap to set a city instead. Tapping opens the 24-hour, 3-day, wind, UV,
 sun and moon screen; °C/°F switch on the tile. Text is in English (`strings { en { … } }`); no Linux needed.
 
-### `market-rcrohmana-storage.owl` — storage
-Page 3, 9×7. A treemap of the Linux folders two levels deep, the phone's data partition free/used, and the caches that are
-safe to clean, with per-item and **Clean** buttons. Android's own storage (photos, apps) is not visible from Linux, so the
-folders are Arch's. It scans hourly (120 s timeout) and detaches cleaning with `setsid`. Requires `coreutils`,
-`findutils`, `util-linux`, `gawk`, `sed`, `jq` and `pacman-contrib`.
+### `market-simonschubert-now-playing.owl` — now playing
+Page 4, 8×4. Album art, title/artist, a seek bar, and previous/play/next, from `android.media`, so it needs the
+notification access media widgets need. The title scrolls when it does not fit, the last track is kept when Android ends
+the session, and a tap opens the app that plays it. With nothing playing it says so.
 
-### `market-reymarch995-now-playing.owl` — now playing
-Page 3, 9×3. Album art, title/artist, a seek bar, and previous/play/next. It uses `android.media`, so it needs the same
-notification access as media widgets. The title scrolls when it does not fit; with nothing playing it says so.
+### `market-simonschubert-hacker-news.owl` — hacker news
+Page 5, 8×16. The front page in HN's own rank order, with points, comments and site, fetched every 5 minutes, and under it
+the week's top stories: **load 20 more** asks for a longer list (a pull starts again at 20), fetched every 15 minutes.
+The list scrolls, a tap opens the story in the browser, and a pull at the top asks again; a failed fetch keeps the last
+list. Requires `curl` and `jq`.
 
-### `sshd.owl` — SSH into the phone
-Page 2, 8×1. Whether sshd runs, the address to reach it on (the NetBird tunnel first, then Wi-Fi) and the port, with a
-tap to start it. `/usr/local/bin/omarchy-sshd` starts it on **2222**, because Android won't let the launcher's Linux bind
-a port below 1024, and with passwords off: only keys in `~/.ssh/authorized_keys` get in. While that file is empty the tile
-says `no key` and a tap opens it in the editor, so there is a way in before the first key is pasted. The server is
-started again by the tile if it ever goes, and `omarchy-sshd stop` stops it. Requires `openssh` and `iproute2`.
-
-### `backup-tile.owl` — backup
-Page 4. Shows the current backup state, the newest saved setup's date/time/size, and a **back up** button; the tile's
-screen has **back up now**, **refresh list**, and the same saved-setups list as the app.
-
-### `restore-tile.owl` — restore
-Page 4. Shows the newest saved setup and a **restore** button; the screen has **check newest**, **refresh list**, the full
-saved-setups list, and **undo last restore** after a restore. Restoring is checked and can roll itself back — see
-**Backup and restore**.
+### `50-papers.owl` — papers
+Page 6, 8×16. What's new on arXiv for software testing: the flaky tests, test generation, regression testing, mutation
+testing, test oracles, fault localization and program repair work, LLM agents at testing, and cs.SE's newest testing
+papers. `owl-papers` asks arXiv's own API for each search in `~/.config/owl-papers/queries`, newest first, and prints
+the newest of each as JSON every 20 minutes (150 s timeout). The tile's list scrolls, as the hacker news tile's does:
+each paper shows how long ago it came out, its first author and the search that found it, dotted while it's newer than
+the last time you opened the list; a swipe moves through them, a pull at the top asks arXiv again, **load 20 more** under
+the list asks for more, and the ↻ beside **papers** checks at once. The screen (tap the tile) has the same list wider —
+authors, a few lines of abstract, the arXiv id, the category and the paper's comment — with filter chips per search,
+**refresh** in its header or a pull, and **load 20 more** at its foot; a paper opens on arxiv.org. A failed fetch keeps
+the last list and says **offline**. Requires `python` and `coreutils`.
 
 ### `40-pi-spend.owl` — pi spend
-Page 8, 8×5. What pi cost today: dollars, tokens and sessions, the last seven days as a sparkline, the most-used model,
+Page 7, 8×6. What pi cost today: dollars, tokens and sessions, the last seven days as a sparkline, the most-used model,
 and whether pi is running now. `owl-usage` reads pi's own session logs (`~/.pi/agent/sessions`), adding up the cost and
 tokens pi recorded for each message by the phone's local day — no API key, no network, about a quarter of a second for a
 week of logs. When `pi-quotas` is set up for OpenCode Go (`~/.config/opencode/opencode-quota/opencode-go.json` with a
 workspace id and auth cookie), the tile also shows the 5-hour and weekly quota windows as bars. A failed run keeps the
 last good numbers. Requires `python`; tapping opens the agents screen.
 
-### `45-maintenance.owl` — maintenance
-Page 8, 8×3. Four rows that would otherwise go unnoticed: pending Arch updates (counted against a private copy of the
-databases in `/tmp`, so pacman's lock is never taken), Android's system updates, setup files changed but not saved yet,
-and whether the last backup to Drive worked. Green at zero, yellow above it, red for a failure. Each row acts: Arch opens
-`pacman -Syu` in a terminal, Android opens the launcher's settings, config runs `save.sh`, and backup runs
-`owl-config save` (which also refreshes `status.json`). Requires `git`, `pacman` and `coreutils`.
+### `market-weebowiz-dev-logs.owl` — dev logs
+Page 7, 8×5. The dev log of this setup and of a project: its entries, the project's Markdown files and Linux diagnostics,
+with a terminal so the coding agent can explain an error or fix it. It reads `~/.local/share/oma-devlogs` (written with
+`oma-devlogs log --project …`) and offers **Set up**/**Update** when the programs under it are missing or old, without
+touching the entries. Requires `python`, `bash`, `git`, `less`, `micro` and `coreutils`.
 
-### `46-power.owl` — power
-Page 10, 8×4, with the repos tile: move it wherever it suits. The battery itself: the level in the theme's colour
-for it, **charging**, **full** or **on battery**, the watts going in or out, the time to full or, from the charge and the
-current, how long it has left, what the charger offers (a slow brick or cable shows), the temperature, the health and
-the cycles, and the level over the last hours as a sparkline scaled to what it did rather than to 0–100. Reads
-`android.battery` and `android.power` only, so it works with Linux closed; a tap opens Android's battery settings. No
-packages needed.
+### `market-simonschubert-github.owl` — GitHub inbox
+Page 7, 4×5, beside the repos tile. Three counts from `gh api` every 5 minutes: unread notifications, reviews waiting on
+you and your open pull requests. A tap on a count opens its list, a tap on an item opens it on GitHub. Requires
+`github-cli` and `jq`, and `gh` signed in on this system (it says **sign in** when it is not).
 
 ### `47-repos.owl` — repos
-Page 5, 4×5, beside GitHub's inbox. Your own work rather than your notifications, one block per repository: a dot for
+Page 7, 4×5, beside GitHub's inbox. Your own work rather than your notifications, one block per repository: a dot for
 where it stands, the name, **success**/**failure** and when, then what the newest run built (the commit or pull request
 title), its branch and how long it took. The **config** block on top is this setup's own git: what is changed but not
 saved, what is committed but not pushed, the last commit, and a tap to its `git status` in a terminal. **↻** or a pull
@@ -202,17 +224,61 @@ and the config's changed files by name. Which repositories is `~/.config/owl-rep
 watches the website and the CV. Each repository costs one `gh api` call every fifteen minutes. Requires `git`,
 `github-cli` and `jq`, and `gh` signed in on this system.
 
-### `50-papers.owl` — papers
-Page 9, 8×6. What's new on arXiv for software testing: the flaky tests, test generation, regression testing, mutation
-testing, test oracles, fault localization and program repair work, LLM agents at testing, and cs.SE's newest testing
-papers. `owl-papers` asks arXiv's own API for each search in `~/.config/owl-papers/queries`, newest first, and prints
-the newest of each as JSON. The tile's list scrolls, as the hacker news tile's does: each paper shows how long ago it
-came out, its first author and the search that found it, dotted while it's newer than the last time you opened the
-list; a swipe moves through them, a pull at the top asks arXiv again, **load 20 more** under the list asks for more, and
-the ↻ beside **papers** checks at once. The screen (tap the tile) has the same list wider — authors, a few lines of
-abstract, the arXiv id, the category and the paper's comment — with filter chips per search, **refresh** in its header
-or a pull, and **load 20 more** at its foot; a paper opens on arxiv.org. A failed fetch keeps the last list and says
-**offline**. Requires `python`.
+### `46-power.owl` — power
+Page 8, 8×6. The battery: the level in the theme's colour for it, **charging**, **full** or **on battery**, the watts
+going in or out, the time to full or, from the charge and the current, how long it has left, what the charger offers (a
+slow brick or cable shows), the temperature, the health and the cycles, and the level over the last hours as a sparkline
+scaled to what it did rather than to 0–100. Reads `android.battery` and `android.power` only, so it works with Linux
+closed; a tap opens Android's battery settings. No packages needed.
+
+### `market-rwdpena-widget-drain.owl` — widget drain
+Page 8, 8×10. What each widget, panel and app in the folder costs, worst first: frames, commands, network and
+terminals. The tile carries its own `owl-usage` analyser, installs it into `~/.cache/owl-usage/` on first run and after
+a version bump, and runs it: it measures what it can (command CPU, the launcher's own half-rate warnings in `.errors/`)
+and estimates the rest, writing `~/.cache/owl-usage/costs.json`, which the tile reads each minute. Tapping it opens the
+model behind the estimate, what it noted for each file, and **analyze now**, **measure** and **recalculate**. Requires
+`python`.
+
+### `market-nicomaure-speedtest.owl` — speed test
+Page 9, 8×10. One tap tests the connection through Fast.com (Netflix's CDN) and Cloudflare, drawn in the theme's colours:
+download, upload, ping, jitter, the client's IP, city and provider, and the last twenty runs as history. The same test
+runs from the tile's CLI. Requires `curl`, `jq` and `ncurses`.
+
+### `market-nyaadesu-netbird.owl` — netbird
+Page 9, 8×4. Whether this phone's NetBird VPN is up, the exit node it routes through and its public IP from `ipinfo.io`,
+and your net's peers, subnets, DNS and latency from NetBird's API, with their exit nodes switched on or off. The API
+token is a `secret` state, so it lives in Android's app data and never in this repository. Requires `iproute2` and
+`iputils`.
+
+### `sshd.owl` — SSH into the phone
+Page 9, 8×2. Whether sshd runs, the address to reach it on (the NetBird tunnel first, then Wi-Fi) and the port, with a
+tap to start it. `/usr/local/bin/omarchy-sshd` starts it on **2222**, because Android won't let the launcher's Linux bind
+a port below 1024, and with passwords off: only keys in `~/.ssh/authorized_keys` get in. While that file is empty the tile
+says `no key` and a tap opens it in the editor, so there is a way in before the first key is pasted. The server is
+started again by the tile if it ever goes, and `omarchy-sshd stop` stops it. Requires `openssh`, `iproute2` and
+`procps-ng`.
+
+### `market-rcrohmana-storage.owl` — storage
+Page 10, 8×9. A treemap of the Linux folders two levels deep, the phone's data partition free/used, and the caches that are
+safe to clean, with per-item and **Clean** buttons. Android's own storage (photos, apps) is not visible from Linux, so the
+folders are Arch's. It scans hourly (120 s timeout) and detaches cleaning with `setsid`. Requires `coreutils`,
+`findutils`, `util-linux`, `gawk`, `sed`, `jq` and `pacman-contrib`.
+
+### `backup-tile.owl` — backup
+Page 10, 8×4. Shows the current backup state, the newest saved setup's date/time/size, and a **back up** button; the tile's
+screen has **back up now**, **refresh list**, and the same saved-setups list as the app.
+
+### `restore-tile.owl` — restore
+Page 10, 4×4. Shows the newest saved setup and a **restore** button; the screen has **check newest**, **refresh list**, the
+full saved-setups list, and **undo last restore** after a restore. Restoring is checked and can roll itself back — see
+**Backup and restore**.
+
+### `45-maintenance.owl` — maintenance
+Page 10, 8×3. Four rows that would otherwise go unnoticed: pending Arch updates (counted against a private copy of the
+databases in `/tmp`, so pacman's lock is never taken), Android's system updates, setup files changed but not saved yet,
+and whether the last backup to Drive worked. Green at zero, yellow above it, red for a failure. Each row acts: Arch opens
+`pacman -Syu` in a terminal, Android opens the launcher's settings, config runs `save.sh`, and backup runs
+`owl-config save` (which also refreshes `status.json`). Requires `git`, `pacman` and `coreutils`.
 
 ### `backup.owl` — backup & restore app
 In the app drawer. The same backup/restore screen as the tiles, for when home is not showing. It is an OWL app, not part
@@ -224,9 +290,10 @@ of the launcher APK.
 
 ### `drawer.owl` — swipe up
 The app drawer: your apps in one column, search as you type in the prompt bar, work-profile tab, folders, rename, hide,
-and a long-press menu for pin/info/uninstall/shortcuts/settings. The gear opens launcher settings and carries the update
-dot. It reads `android.drawer` and `android.agents`. The stock version is `.stock-drawer.owl`; the launcher falls back to
-it if this one is missing or broken, so the drawer cannot lock you out.
+grid/list and a–z/most-used/recent orders, an app's own icon or initials, and a long-press menu for
+pin/info/uninstall/shortcuts/settings. The gear opens launcher settings and carries the update dot. It reads
+`android.drawer` and `android.agents`. The stock version is `.stock-drawer.owl`; the launcher falls back to it if this one
+is missing or broken, so the drawer cannot lock you out.
 
 ### `controls.owl` — swipe down
 A control centre:
@@ -251,8 +318,15 @@ those never appear as rows. The media card covers the music one. The panel's out
 `keybar.owl` is the bar over the keyboard while typing in a terminal: esc, tab, ctrl, alt, shift, arrows, home/end/pgup/
 pgdn, copy (`ctrl+insert`), paste (`shift+insert`) and photos. Ctrl/alt/shift latch for one key, or lock until tapped
 again. The prompt line types into the terminal with `typeText`/`pressKey`; photo picks paste their Linux paths. It reads
-`android.modifiers`. Terminal windows and terminal tiles use the `[terminal] font` from `style.toml` — Maple Mono NF
-SemiBold — which is why the font is in the backup.
+`android.modifiers`. Above the keys sits this setup's own prompt line: a real text field where the keyboard's
+suggestions, glide typing and microphone work, which a terminal's own field has none of — swipe the strip above the keys
+up or tap it to open it, **send** types what it holds into the window that has the keyboard, and its backspace deletes in
+the line rather than in the terminal. Terminal windows and terminal tiles use the `[terminal] font` from `style.toml` —
+Maple Mono NF SemiBold — which is why the font is in the backup.
+
+`strip.owl` is the strip of recent apps above home's prompt bar: tap one to open it, long-press for its menu (add to
+home, app info, uninstall, share, and editing it by voice). It reads `android.strip`, and `.stock-strip.owl` is the
+launcher's own copy, so a broken edit cannot leave home without a strip.
 
 ---
 
@@ -284,6 +358,7 @@ owl-agenda                                  # next week, in the terminal
 owl-agenda 14                               # two weeks
 owl-agenda json                             # what the widget reads
 owl-agenda accounts                         # signed-in accounts
+owl-agenda whoami                           # the account a run would use
 owl-agenda login --email you@example.com    # one-time sign-in, in the browser
 ```
 
@@ -307,6 +382,7 @@ or snippet asks something; the rest of the inbox follows.
 owl-mail                                    # the inbox, in the terminal
 owl-mail json --limit 30                    # what the widget reads
 owl-mail accounts                           # signed-in accounts
+owl-mail whoami                             # the account a run would use
 owl-mail login --email you@example.com      # one-time sign-in, in the browser
 ```
 
@@ -349,24 +425,28 @@ Every widget declares what its commands need in `requires { pacman: [ … ] }`. 
 
 | package | used by |
 | --- | --- |
-| `btop` | quick settings' btop tile; the face's terminal use |
-| `python` | `owl-config` (backup/restore safety), `owl-usage` (the pi spend tile), `owl-papers` (the papers tile) |
-| `git`, `github-cli`, `jq` | the repos tile: local git, `gh api` for Actions runs, `jq` to shape them |
-| `nodejs` | `owl-agenda`, `owl-mail`, `drive.js`, the Google Workspace skill |
-| `git` | `save.sh` commits, `owl-config`, the maintenance tile's config row |
-| `util-linux` | `setsid`, `flock` |
-| `zstd` | the compressed font bundle |
-| `tar` | the font bundle |
+| `python` | `owl-config` (backup/restore safety), `owl-usage` (pi spend and widget drain), `owl-papers`, `owl-agenda`/`owl-mail`'s helpers, dev logs' setup |
+| `nodejs`, `npm` | `owl-agenda`, `owl-mail`, `drive.js`, the Google Workspace skill and its dependencies |
+| `git` | `save.sh`, `owl-config`, the maintenance tile's config row, the repos tile, dev logs |
+| `github-cli`, `jq` | the repos tile and the GitHub inbox, and `jq` shapes what storage, speedtest, hacker news and repos print |
+| `curl` | speedtest (Fast.com, Cloudflare) and hacker news |
+| `ncurses` | the speedtest tile's CLI |
+| `iproute2`, `iputils` | netbird (interfaces, latency) and the address `sshd.owl` prints |
+| `procps-ng` | `sshd.owl` |
+| `util-linux` | `setsid` (storage clean), `flock` (backup/restore) |
+| `zstd`, `tar` | `fonts.tar.zst` and the Drive archives |
 | `fontconfig` | `fc-cache` after a font restore |
-| `coreutils`, `findutils`, `util-linux`, `gawk`, `sed`, `jq`, `pacman-contrib` | the storage widget's scan and clean |
+| `coreutils`, `findutils`, `gawk`, `sed`, `pacman-contrib` | the storage widget's scan and clean |
 | `pacman` | the face's package count, the maintenance tile's pending updates |
-| `openssh`, `iproute2` | `sshd.owl` and `omarchy-sshd` (port 2222, keys only) |
+| `openssh` | `sshd.owl` and `omarchy-sshd` (port 2222, keys only) |
+| `less`, `micro`, `bash` | dev logs: reading and editing an entry |
 
-Install anything missing with:
+Install anything missing with (there is no sudo in this container: the shell is root already):
 
 ```sh
-sudo pacman -S --needed btop python nodejs git util-linux zstd tar fontconfig \
-  coreutils findutils gawk sed jq pacman-contrib
+pacman -S --needed python nodejs npm git github-cli jq curl ncurses iproute2 iputils \
+  procps-ng util-linux zstd tar fontconfig coreutils findutils gawk sed pacman-contrib \
+  openssh less micro bash
 ```
 
 `owl-check` comes with the launcher; `fc-cache` comes with `fontconfig`. The Google skill installs its own npm
@@ -398,8 +478,8 @@ It saves to git, packs `HEAD` into `omalauncher-config-YYYYmmdd-HHMMSS.tar.gz`, 
 
 ### From the launcher
 
-- **backup** tile on page 4: **back up** now; tap for the list.
-- **restore** tile on page 4: **restore** the newest; tap for check, list and undo.
+- **backup** tile on page 10: **back up** now; tap for the list.
+- **restore** tile on page 10: **restore** the newest; tap for check, list and undo.
 - **backup & restore** app in the drawer: the full screen.
 
 ### The CLI
@@ -407,6 +487,7 @@ It saves to git, packs `HEAD` into `omalauncher-config-YYYYmmdd-HHMMSS.tar.gz`, 
 ```sh
 owl-config save "message"                 # save + upload
 owl-config list                           # refresh the cached Drive list
+owl-config contents latest                # what is inside one backup
 owl-config check latest                   # download, validate, change nothing
 owl-config restore latest                 # apply, with checks and a snapshot
 owl-config restore <id|name> --dry-run    # same as check
@@ -453,44 +534,41 @@ Re-enter any widget secrets (they are never in files) and check `fc-list` if tex
 
 ---
 
-## Putting this on GitHub
+## The repository on GitHub
 
-The repository already has local commits. Only a remote is missing (`git remote -v` is empty), so nothing has been
-pushed. A **private** repository is recommended: the config contains personal paths, calendar widget settings and pi
-setup, though no tokens or passwords.
+`origin` is <https://github.com/gkapfham/omalauncher-config>, branch `main`, and it is **public**. The setup has
+personal paths, calendar and repo settings and pi setup in it, but no tokens: pi's `auth.json`, the Google tokens and
+every widget `secret` stay out (see **What is in this repository**). Keep that in mind before adding anything private.
 
-### Plain git
-
-1. On GitHub: **New repository** → name it `omalauncher-config` → **Private** → no README, no `.gitignore` → Create.
-2. On the phone:
+`save.sh` commits and pushes every save. The push works because the GitHub CLI is signed in as `gkapfham` and git asks it
+for the credentials:
 
 ```sh
-cd ~/omalauncher-config
-git remote add origin https://github.com/YOUR-NAME/omalauncher-config.git
-git push -u origin main
+gh auth status               # who is signed in, and with which scopes
+gh auth setup-git            # what save.sh needs: git's credential helper, pointed at gh
 ```
 
-When asked for a password, use a **fine-grained personal access token**, not your account password: GitHub → Settings
-→ Developer settings → Personal access tokens → Fine-grained tokens → Generate new token → only this repository →
-Repository permissions → **Contents: Read and write** → generate and paste it. To remember it:
+Without that helper `save.sh` still commits, and says the push was skipped. To use a token instead:
 
 ```sh
-git config credential.helper store
+git config --global credential.helper store
+printf 'https://<token>@github.com\n' > ~/.git-credentials
 ```
 
-The token then lives in `~/.git-credentials` inside this container; revoke it on GitHub if the phone goes away. After
-that, `save.sh` pushes every save automatically.
+A **fine-grained personal access token** for only this repository with **Contents: Read and write** is enough; revoke it
+on GitHub if the phone goes away.
 
-### With the GitHub CLI
+### Starting again on a new phone
 
 ```sh
-sudo pacman -S --needed github-cli
-gh auth login
-cd ~/omalauncher-config
-gh repo create omalauncher-config --private --source=. --remote=origin --push
+gh auth login                                              # or the token above
+gh repo clone gkapfham/omalauncher-config ~/omalauncher-config
+~/omalauncher-config/restore.sh                            # then owl-check, then owl-agenda login
 ```
 
-After either setup, `~/omalauncher-config/save.sh "message"` commits and pushes; `drive-backup.sh` does both backups.
+`restore.sh` works from the repository directory and writes into `~`. `drive-backup.sh` does the git save and the Drive
+upload together; if the repository is ever lost, `gh repo create omalauncher-config --private --source=. --remote=origin
+--push` makes it anew from the directory.
 
 ---
 
@@ -526,7 +604,7 @@ After changes you want to keep:
 ~/omalauncher-config/save.sh "what changed"
 ```
 
-or tap **back up** on page 4.
+or tap **back up** on page 10.
 
 ---
 
@@ -535,6 +613,7 @@ or tap **back up** on page 4.
 | Problem | Look at |
 | --- | --- |
 | a widget shows `…` or part of it is missing | `widgets/.errors/<file>.txt`, then `owl-check` it |
+| extra counts or an estimate look wrong in the GitHub inbox or repos | `gh auth status`; both say **sign in** without a session |
 | a style change was ignored | `style/errors.txt`; compare with `defaults.toml` |
 | a tile is missing or in the wrong cell | `home/errors.txt`; edit `layout.toml` or move it on the phone |
 | the drawer is broken | swipe up falls back to `drawer.owl`; `.stock-drawer.owl` is the shipped one |
@@ -549,7 +628,8 @@ or tap **back up** on page 4.
 
 ## Limits
 
-- Widgets have at most 500 nodes (a face/page 1000), 2000 drawing calls per frame, and a step budget per update.
+- Widgets have at most 500 nodes (a face/page 1000), 4000 drawing calls per frame, 64 images and 128 SVGs on show at
+  once, and a step budget per update.
 - A widget's sources run only while its page is visible (or a neighbour is), except for a widget whose screen is open.
 - Ongoing notifications, the launcher's own service, and system background services are never in `android.notifications`.
 - Brightness, Wi-Fi, Bluetooth, airplane mode and location are readable but not switchable by a launcher; taps open
@@ -562,8 +642,10 @@ or tap **back up** on page 4.
 
 ## Credits
 
-The face is Simon Schubert's **omarchy** face; quick settings is rat0sh1's; storage is rcrohmana's; now playing is
-reymarch995's; today is from the widget store. The agenda widget, `owl-agenda`, the `backup`/`restore` app and tiles,
-the controls panel edits (battery, brightness, notifications header), the font bundle and `owl-config` are this phone's
-own. The drawer and key bar are the launcher's stock ones. The OWL docs are in
-`~/.config/omalauncher/widgets/docs/`; the launcher is at <https://github.com/SimonSchubert/omalauncher>.
+The face is Simon Schubert's **omarchy** face; quick settings is rat0sh1's; storage is rcrohmana's; notifications, the
+GitHub inbox, hacker news and now playing are Simon Schubert's; speedtest is nicomaure's; netbird is nyaadesu's; widget
+drain is rwdpena's; dev logs is weebowiz's; today is from the widget store. The agenda and mail widgets, `owl-agenda`,
+`owl-mail`, `owl-papers`, `owl-usage`, the `backup`/`restore` app and tiles, the controls panel edits (battery,
+brightness, notifications header), the recent-apps tile, the key bar's prompt line, the font bundle and `owl-config` are
+this phone's own. The drawer, key bar and strip are the launcher's stock ones, edited here (the strip not at all). The OWL
+docs are in `~/.config/omalauncher/widgets/docs/`; the launcher is at <https://github.com/SimonSchubert/omalauncher>.
