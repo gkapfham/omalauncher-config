@@ -1,0 +1,33 @@
+mode = "dark"
+
+# vitamin with a dark violet-black ground instead of the warm grey one.
+# The accent is still the orange of the cursor in the ghostty config vitamin came from.
+accent = "#d78700"
+selection = "#2f2544"
+muted = "#7b7189"
+
+background = "#16101f"
+dark_background = "#100b17"
+darker_background = "#0b0711"
+lighter_background = "#221a2f"
+
+foreground = "#dcd6e6"
+dark_foreground = "#7b7189"
+light_foreground = "#bab2c8"
+bright_foreground = "#f0ecf7"
+
+red = "#d75f5f"
+yellow = "#b7b757"
+orange = "#d78700"
+green = "#6f9500"
+cyan = "#5f8787"
+blue = "#87afd7"
+magenta = "#a569a5"
+brown = "#875f5f"
+
+bright_red = "#e27a7a"
+bright_yellow = "#d0d070"
+bright_green = "#8ab400"
+bright_cyan = "#7ba3a3"
+bright_blue = "#a3c4e6"
+bright_magenta = "#bd83bd"

@@ -3,8 +3,8 @@
 # Changes show on the phone within a second; errors.txt says what was ignored.
 
 version = 1
-theme = "nz-mountains-and-lakes"
-background = "image-1795998692932.png"
+theme = "vitamin-violet"
+background = "image-1796926112007.png"
 font = "Maple Mono NF"
 
 [home]
